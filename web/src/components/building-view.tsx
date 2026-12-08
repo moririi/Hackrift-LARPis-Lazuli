@@ -8,6 +8,7 @@ import { templateBriefing } from "@/lib/briefing";
 import { resetLocal, useLocalStore, vote, withLocal } from "@/lib/local-store";
 import { canSpeak, speak, stopSpeaking } from "@/lib/speech";
 import { useClientValue } from "@/lib/use-client";
+import { Navigate } from "./navigate";
 import { RideMode } from "./ride-mode";
 import { Panel, SampleBadge, SourceBadge, TONE_BORDER, TONE_TEXT } from "./ui";
 
@@ -62,6 +63,8 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
         {!speechOk && <p className="text-sm text-bad">This browser can&apos;t speak. Read the text above.</p>}
         <RideMode briefing={briefing} onSpeaking={setSpeaking} />
       </Panel>
+
+      <Navigate building={building} rules={rules} />
 
       <div className="flex items-baseline justify-between">
         <h2 className="text-lg font-semibold">Rules</h2>

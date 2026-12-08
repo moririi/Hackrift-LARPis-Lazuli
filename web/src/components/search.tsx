@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import type { BuildingWithClaims } from "@/lib/types";
+import type { BuildingWithClaims, LatLng } from "@/lib/types";
+import { currentPosition, distanceM, formatDistance, NEARBY_M } from "@/lib/geo";
 import { currentRules } from "@/lib/trust";
 import { verdict } from "@/lib/briefing";
 import { useLocalStore, withLocal } from "@/lib/local-store";
@@ -18,13 +19,36 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
   const [error, setError] = useState<string | null>(null);
   const store = useLocalStore();
   const micSupported = useClientValue(canListen, false);
+  const [pos, setPos] = useState<LatLng | null>(null);
+  const [locating, setLocating] = useState(false);
 
   const results = useMemo(() => {
     const n = norm(q);
-    return buildings
+    const list = buildings
       .filter((b) => !n || norm(`${b.name} ${b.area ?? ""} ${b.postal_code ?? ""}`).includes(n))
-      .map((b) => ({ b, v: verdict(currentRules(withLocal(b.claims, store, b.id))) }));
-  }, [q, buildings, store]);
+      .map((b) => ({
+        b,
+        v: verdict(currentRules(withLocal(b.claims, store, b.id))),
+        d: pos && b.location ? distanceM(pos, b.location) : null,
+      }));
+    if (pos) list.sort((a, b) => (a.d ?? Infinity) - (b.d ?? Infinity));
+    return list;
+  }, [q, buildings, store, pos]);
+
+  const here = results[0]?.d != null && results[0].d <= NEARBY_M ? results[0] : null;
+
+  async function onNearMe() {
+    setError(null);
+    setLocating(true);
+    try {
+      setPos(await currentPosition());
+      setQ("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't get your location");
+    } finally {
+      setLocating(false);
+    }
+  }
 
   async function onMic() {
     setError(null);
@@ -74,10 +98,34 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
           </button>
         )}
       </div>
-      {error && <p className="text-sm text-bad">Voice input: {error}</p>}
+      <button
+        type="button"
+        onClick={onNearMe}
+        disabled={locating}
+        className="h-11 self-start rounded-full border border-line bg-panel px-4 text-sm font-medium active:bg-panel-2 disabled:opacity-60"
+      >
+        {locating ? "Finding you…" : pos ? "📍 Update my location" : "📍 Near me"}
+      </button>
+      {error && <p className="text-sm text-bad">{error}</p>}
+
+      {here && (
+        <Link
+          href={`/b/${here.b.id}`}
+          className="flex items-center gap-3 rounded-2xl bg-accent p-4 text-accent-ink active:opacity-90"
+        >
+          <span className="text-2xl" aria-hidden>
+            📍
+          </span>
+          <span className="flex-1">
+            <span className="block text-sm font-medium">You&apos;re at</span>
+            <span className="block text-lg font-bold leading-tight">{here.b.name}</span>
+          </span>
+          <span className="font-semibold">Briefing →</span>
+        </Link>
+      )}
 
       <ul className="flex flex-col gap-3">
-        {results.map(({ b, v }) => (
+        {results.map(({ b, v, d }) => (
           <li key={b.id}>
             <Link
               href={`/b/${b.id}`}
@@ -88,7 +136,11 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
                 {b.sample && <SampleBadge />}
                 <span className="ml-auto text-sm uppercase text-muted">{b.building_type}</span>
               </div>
-              {b.area && <div className="text-sm text-muted">{b.area}</div>}
+              <div className="text-sm text-muted">
+                {[b.area, d != null && Number.isFinite(d) ? `${formatDistance(d)} away` : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
               <div className={`mt-2 flex items-start gap-2 text-sm ${TONE_TEXT[v.tone]}`}>
                 <span className="mt-1.5">
                   <ToneDot tone={v.tone} />
