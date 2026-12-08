@@ -1,0 +1,46 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.vercel
+
+# Python (data and AI scripts)
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Supabase local
+supabase/.temp/
+supabase/.branches/
+
+# Large raw data (keep scripts and small samples only)
+data/raw/
+*.osm.pbf
+*.geojson.gz
+
+# Photos and audio captured during testing
+media/
+*.m4a
+*.wav
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TipClaims",
+  "description": "Structured claims extracted from a rider's short voice tip.",
+  "type": "object",
+  "required": ["language", "claims"],
+  "additionalProperties": false,
+  "properties": {
+    "language": { "type": "string", "description": "Detected language(s), e.g. 'en', 'zh', 'ms', 'en+zh'" },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["field", "value", "confidence"],
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": ["parking", "ride_in", "drop_off", "guardhouse_accepts", "access_steps",
+                     "lift_access", "lift_lobby", "gate", "grace_period", "lockers", "note"]
+          },
+          "value": { "type": "string", "description": "Short plain-English rule" },
+          "time_condition": { "type": ["string", "null"], "description": "e.g. 'after 10pm', 'weekends only'" },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    },
+    "not_a_rule": { "type": "boolean", "description": "True if the tip is a complaint or chatter with no usable rule" }
+  }
+}
