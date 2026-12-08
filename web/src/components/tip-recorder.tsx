@@ -97,7 +97,11 @@ export function TipRecorder({ building }: { building: { id: string; name: string
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (typed.trim()) send({ text: typed.trim() });
+              // Read the box itself, not just state: text typed before the page finished loading still counts
+              const box = e.currentTarget.elements.namedItem("typed") as HTMLTextAreaElement;
+              const text = (box.value || typed).trim();
+              if (text) send({ text });
+              else box.focus();
             }}
             className="flex flex-col gap-2"
           >
@@ -106,15 +110,18 @@ export function TipRecorder({ building }: { building: { id: string; name: string
             </label>
             <textarea
               id="typed"
+              name="typed"
               rows={2}
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
-              className="rounded-xl border border-line bg-panel p-3 text-base focus:border-accent focus:outline-none"
+              placeholder="e.g. Park at the motorcycle lots behind Block B"
+              className="rounded-xl border border-line bg-panel p-3 text-base placeholder:text-muted/60 focus:border-accent focus:outline-none"
             />
             <button
               type="submit"
-              disabled={!typed.trim()}
-              className="h-12 rounded-xl border border-line bg-panel-2 font-semibold disabled:opacity-40"
+              className={`h-12 rounded-xl font-semibold ${
+                typed.trim() ? "bg-accent text-accent-ink" : "border border-line bg-panel-2 text-ink"
+              }`}
             >
               Send tip
             </button>
