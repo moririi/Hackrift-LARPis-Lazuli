@@ -3,7 +3,7 @@ import { GoogleGenAI, type Part } from "@google/genai";
 // Server-only Gemini helper. Never import this from a "use client" file: the key must stay on the server.
 // Uses models.generateContent with a JSON schema, so the model can only answer in our shapes.
 
-export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 
 export function hasGemini() {
   return !!process.env.GEMINI_API_KEY;

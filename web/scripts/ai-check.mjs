@@ -13,7 +13,7 @@ try {
 }
 
 const key = process.env.GEMINI_API_KEY;
-const model = process.env.GEMINI_MODEL || "gemini-flash-latest";
+const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 if (!key) {
   console.error("✗ GEMINI_API_KEY is empty in web/.env.local");
   process.exit(1);
