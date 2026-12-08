@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { BuildingWithClaims } from "@/lib/types";
 import { currentRules, FIELD_LABEL, shortDate, type CurrentRule } from "@/lib/trust";
 import { templateBriefing } from "@/lib/briefing";
@@ -18,7 +18,9 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
     () => currentRules(withLocal(building.claims, store, building.id)),
     [building, store],
   );
-  const briefing = templateBriefing(building.name, rules);
+  const template = templateBriefing(building.name, rules);
+  const aiBriefing = useAiBriefing(building.name, rules);
+  const briefing = aiBriefing ?? template;
   const [speaking, setSpeaking] = useState(false);
   const speechOk = useClientValue(canSpeak, true);
   const added = store.claims.filter((c) => c.building_id === building.id).length;
@@ -57,7 +59,10 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
         >
           {speaking ? "■ Stop" : "▶ Play briefing"}
         </button>
-        <p className="text-lg leading-snug" aria-live="polite">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted">
+          {aiBriefing ? "AI briefing" : "Briefing"}
+        </p>
+        <p className="-mt-2 text-lg leading-snug" aria-live="polite">
           {briefing}
         </p>
         {!speechOk && <p className="text-sm text-bad">This browser can&apos;t speak. Read the text above.</p>}
@@ -161,4 +166,53 @@ function VoteButton({ active, onClick, label, bad }: { active: boolean; onClick:
       {bad ? "👎" : "👍"} {label}
     </button>
   );
+}
+
+// ---- AI briefing: short spoken summary written by Gemini, template as fallback ----
+
+const briefingCache = new Map<string, string | null>();
+
+function useAiBriefing(name: string, rules: CurrentRule[]): string | null {
+  const key = JSON.stringify({
+    name,
+    rules: rules.map((r) => ({
+      field: r.field,
+      value: r.value.text,
+      time_condition: r.value.time_condition ?? undefined,
+      source: r.source_type,
+      seen: r.observed_at,
+      confirmations: r.confirmations,
+      confidence: r.confidenceLevel,
+      status: r.status,
+      changed_from: r.changedFrom?.value.text,
+    })),
+  });
+  const [result, setResult] = useState<{ key: string; text: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!rules.length || briefingCache.has(key)) return;
+    const ctrl = new AbortController();
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/briefing", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: key,
+          signal: ctrl.signal,
+        });
+        const text = res.status === 200 ? ((await res.json()).briefing as string) : null;
+        briefingCache.set(key, text);
+        setResult({ key, text });
+      } catch {
+        /* aborted or offline: keep the template */
+      }
+    }, 400);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [key, rules.length]);
+
+  if (briefingCache.has(key)) return briefingCache.get(key) ?? null;
+  return result?.key === key ? result.text : null;
 }

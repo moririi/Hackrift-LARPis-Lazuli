@@ -1,47 +1,36 @@
-import type { SignExtraction } from "@/lib/types";
+import { AiError, geminiJson, hasGemini, inline } from "@/lib/ai/gemini";
+import { SIGN_PROMPT } from "@/lib/ai/prompts";
+import { cleanSign, SIGN_SCHEMA } from "@/lib/ai/schemas";
+import { MOCK_SIGN } from "@/lib/ai/mocks";
 
 // POST /api/extract-sign   form-data: image (jpeg), building_id
-// Returns SignExtraction (ai/schemas/sign_extraction.schema.json).
-//
-// AI teammate: replace the MOCK below with a Gemini call:
-//   prompt = ai/prompts/sign_extraction.md, JSON mode, response schema = ai/schemas/sign_extraction.schema.json,
-//   key from process.env.GEMINI_API_KEY (server only). Keep the response shape and drop `mock`.
+// Returns SignExtraction (ai/schemas/sign_extraction.schema.json). Without GEMINI_API_KEY: a fixed mock.
+
+export const maxDuration = 30;
+const MAX_BYTES = 8 * 1024 * 1024;
 
 export async function POST(req: Request) {
   const form = await req.formData();
   const image = form.get("image");
-  if (!(image instanceof Blob) || image.size === 0) {
-    return new Response("No image uploaded", { status: 400 });
+  if (!(image instanceof Blob) || image.size === 0) return new Response("No image uploaded", { status: 400 });
+  if (image.size > MAX_BYTES) return new Response("Photo too large (max 8 MB)", { status: 413 });
+
+  if (!hasGemini()) {
+    await new Promise((r) => setTimeout(r, 900));
+    return Response.json(MOCK_SIGN);
   }
 
-  await new Promise((r) => setTimeout(r, 900)); // feel of a real AI call
-
-  const MOCK: SignExtraction = {
-    sign_type: "delivery_rule",
-    building_name: null,
-    fields: [
-      {
-        field: "parking",
-        value: "Riders park at the motorcycle lots beside Gate 2",
-        confidence: 0.93,
-        evidence_text: "DELIVERY RIDERS: PLEASE PARK AT M/CYCLE LOTS NEAR GATE 2",
-      },
-      {
-        field: "ride_in",
-        value: "No riding into the compound",
-        confidence: 0.88,
-        evidence_text: "NO RIDING WITHIN ESTATE",
-      },
-      {
-        field: "lift_lobby",
-        value: "Lobby B serves units 11-20",
-        confidence: 0.41,
-        evidence_text: "LOBBY B: #xx-11 TO #xx-2?",
-      },
-    ],
-    unreadable_parts: ["last digit of the Lobby B unit range"],
-    overall_confidence: 0.8,
-    mock: true,
-  };
-  return Response.json(MOCK);
+  try {
+    const raw = await geminiJson<Record<string, unknown>>({
+      system: SIGN_PROMPT,
+      schema: SIGN_SCHEMA,
+      parts: [
+        { text: "Read this sign and extract the rider rules." },
+        inline(await image.arrayBuffer(), image.type || "image/jpeg"),
+      ],
+    });
+    return Response.json(cleanSign(raw));
+  } catch (e) {
+    return new Response(e instanceof AiError ? e.message : "Couldn't read the sign", { status: 502 });
+  }
 }

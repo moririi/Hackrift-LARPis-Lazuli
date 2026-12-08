@@ -1,51 +1,40 @@
-import type { Field, TipClaims } from "@/lib/types";
+import { AiError, geminiJson, hasGemini, inline } from "@/lib/ai/gemini";
+import { TIP_PROMPT } from "@/lib/ai/prompts";
+import { cleanTip, TIP_SCHEMA } from "@/lib/ai/schemas";
+import { mockTip } from "@/lib/ai/mocks";
 
-// POST /api/structure-tip   form-data: audio (webm/mp4) and/or text, building_id
-// Returns TipClaims (ai/schemas/tip_claims.schema.json) plus `transcript`.
-//
-// AI teammate: replace the MOCK below.
-//   1. audio -> transcript: Gemini accepts audio directly (or MERaLiON if the key is ready)
-//   2. transcript -> claims: prompt = ai/prompts/tip_structuring.md, schema = ai/schemas/tip_claims.schema.json
-//   Keep the response shape and drop `mock`.
+// POST /api/structure-tip   form-data: audio (wav, ~5 s) and/or text, building_id
+// One Gemini call does both: speech-to-text and turning the tip into claims (ai/schemas/tip_claims.schema.json).
+// Without GEMINI_API_KEY: a mock.
 
-const KEYWORDS: [RegExp, Field][] = [
-  [/guard/i, "guardhouse_accepts"],
-  [/lift|lobby/i, "lift_lobby"],
-  [/park|lot/i, "parking"],
-  [/ride in|ride inside|riding/i, "ride_in"],
-  [/gate/i, "gate"],
-  [/locker/i, "lockers"],
-  [/register|intercom|qr/i, "access_steps"],
-];
+export const maxDuration = 30;
+const MAX_BYTES = 4 * 1024 * 1024;
 
 export async function POST(req: Request) {
   const form = await req.formData();
-  const text = String(form.get("text") ?? "").trim();
+  const text = String(form.get("text") ?? "").trim().slice(0, 500);
   const audio = form.get("audio");
-  if (!text && !(audio instanceof Blob && audio.size > 0)) {
-    return new Response("Send audio or text", { status: 400 });
+  const hasAudio = audio instanceof Blob && audio.size > 0;
+  if (!text && !hasAudio) return new Response("Send audio or text", { status: 400 });
+  if (hasAudio && audio.size > MAX_BYTES) return new Response("Recording too long", { status: 413 });
+
+  if (!hasGemini()) {
+    await new Promise((r) => setTimeout(r, 900));
+    return Response.json(mockTip(text));
   }
 
-  await new Promise((r) => setTimeout(r, 900));
-
-  if (!text) {
-    // audio path: pretend we transcribed it
-    const MOCK: TipClaims = {
-      transcript: "Guard say cannot leave at guardhouse, must go up",
-      language: "en",
-      claims: [{ field: "guardhouse_accepts", value: "Guardhouse won't hold orders. Deliver to the door", confidence: 0.85 }],
-      mock: true,
-    };
-    return Response.json(MOCK);
+  try {
+    const raw = await geminiJson<Record<string, unknown>>({
+      system: TIP_PROMPT,
+      schema: TIP_SCHEMA,
+      parts: hasAudio
+        ? [{ text: "Here is the rider's voice tip." }, inline(await audio.arrayBuffer(), audio.type || "audio/wav")]
+        : [{ text: `Rider's tip: ${text}` }],
+    });
+    const tip = cleanTip(raw);
+    if (!hasAudio) tip.transcript = text;
+    return Response.json(tip);
+  } catch (e) {
+    return new Response(e instanceof AiError ? e.message : "Couldn't process the tip", { status: 502 });
   }
-
-  const field = KEYWORDS.find(([re]) => re.test(text))?.[1];
-  const result: TipClaims = {
-    transcript: text,
-    language: "en",
-    claims: field ? [{ field, value: text, confidence: 0.6 }] : [],
-    not_a_rule: !field,
-    mock: true,
-  };
-  return Response.json(result);
 }

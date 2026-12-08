@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import type { TipClaims } from "@/lib/types";
 import { ConfirmClaims } from "./confirm-claims";
 import { MockNotice } from "./ui";
+import { toWav } from "@/lib/wav";
 
 const SECONDS = 5;
 
@@ -43,9 +44,13 @@ export function TipRecorder({ building }: { building: { id: string; name: string
       const rec = new MediaRecorder(stream);
       const chunks: Blob[] = [];
       rec.ondataavailable = (e) => chunks.push(e.data);
-      rec.onstop = () => {
+      rec.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        send({ audio: new Blob(chunks, { type: rec.mimeType || "audio/webm" }) });
+        const raw = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+        setStatus("thinking");
+        // WAV works with every speech model; fall back to the raw recording if conversion fails
+        const audio = await toWav(raw).catch(() => raw);
+        send({ audio });
       };
       recorder.current = rec;
       rec.start();

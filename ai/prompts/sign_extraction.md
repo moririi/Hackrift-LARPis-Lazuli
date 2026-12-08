@@ -1,6 +1,7 @@
 # Prompt: snap-a-sign extraction
 
 Use with Gemini Flash in JSON mode, response schema = `ai/schemas/sign_extraction.schema.json`.
+Live copy used by the app: `web/src/lib/ai/prompts.ts` (keep both in sync).
 
 ---
 
