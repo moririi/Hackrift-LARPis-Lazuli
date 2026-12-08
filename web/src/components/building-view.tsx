@@ -25,6 +25,10 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
   const speechOk = useClientValue(canSpeak, true);
   const added = store.claims.filter((c) => c.building_id === building.id).length;
 
+  // Leaving the page stops the voice, so it never talks over another screen.
+  // (The page keys this component by building id, so switching building starts fresh too.)
+  useEffect(() => () => stopSpeaking(), []);
+
   function toggleBriefing() {
     if (speaking) {
       stopSpeaking();
@@ -187,7 +191,7 @@ function useAiBriefing(name: string, rules: CurrentRule[]): string | null {
       changed_from: r.changedFrom?.value.text,
     })),
   });
-  const [result, setResult] = useState<{ key: string; text: string | null } | null>(null);
+  const [result, setResult] = useState<{ key: string; name: string; text: string | null } | null>(null);
 
   useEffect(() => {
     if (!rules.length || briefingCache.has(key)) return;
@@ -202,17 +206,19 @@ function useAiBriefing(name: string, rules: CurrentRule[]): string | null {
         });
         const text = res.status === 200 ? ((await res.json()).briefing as string) : null;
         briefingCache.set(key, text);
-        setResult({ key, text });
+        setResult({ key, name, text });
       } catch {
-        /* aborted or offline: keep the template */
+        /* aborted or offline: keep what we have */
       }
     }, 400);
     return () => {
       clearTimeout(t);
       ctrl.abort();
     };
-  }, [key, rules.length]);
+  }, [key, name, rules.length]);
 
+  if (!rules.length) return null;
   if (briefingCache.has(key)) return briefingCache.get(key) ?? null;
-  return result?.key === key ? result.text : null;
+  // While a new AI briefing loads (e.g. after a vote), keep showing the last one for THIS building, no flicker
+  return result?.name === name ? result.text : null;
 }

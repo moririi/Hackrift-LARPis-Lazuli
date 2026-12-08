@@ -15,21 +15,32 @@ export function canSpeak() {
   return typeof window !== "undefined" && "speechSynthesis" in window;
 }
 
+let current: SpeechSynthesisUtterance | null = null;
+
+/** Speak `text`, replacing anything already being spoken. `onEnd` fires once, unless something else replaced it. */
 export function speak(text: string, onEnd?: () => void) {
   if (!canSpeak()) return onEnd?.();
   const synth = window.speechSynthesis;
+  current = null; // the utterance being replaced must not report "ended" for us
   synth.cancel();
   const u = new SpeechSynthesisUtterance(text);
   const voice = pickVoice();
   if (voice) u.voice = voice;
   u.lang = voice?.lang ?? "en-SG";
   u.rate = 1.05;
-  u.onend = () => onEnd?.();
-  u.onerror = () => onEnd?.();
+  const done = () => {
+    if (current !== u) return;
+    current = null;
+    onEnd?.();
+  };
+  u.onend = done;
+  u.onerror = done;
+  current = u;
   synth.speak(u);
 }
 
 export function stopSpeaking() {
+  current = null;
   if (canSpeak()) window.speechSynthesis.cancel();
 }
 

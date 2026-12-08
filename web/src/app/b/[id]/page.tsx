@@ -16,5 +16,5 @@ export default function BuildingPage({ params }: PageProps<"/b/[id]">) {
 async function Building({ id }: { id: string }) {
   const building = await getBuilding(id);
   if (!building) notFound();
-  return <BuildingView building={building} />;
+  return <BuildingView key={building.id} building={building} />;
 }

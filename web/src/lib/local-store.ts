@@ -25,7 +25,11 @@ function read(): Store {
 
 function write(next: Store) {
   cache = next;
-  localStorage.setItem(KEY, JSON.stringify(next));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    /* private mode / storage full: keep it in memory for this visit */
+  }
   listeners.forEach((l) => l());
 }
 

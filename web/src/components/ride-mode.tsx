@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { chime, speak } from "@/lib/speech";
+import { speak } from "@/lib/speech";
 
 // Speed-aware briefing: while riding, only a chime. The briefing plays once you slow down.
 // Real GPS speed when available, plus a demo button to fake "slowing down" on stage.
@@ -37,19 +37,25 @@ export function RideMode({ briefing, onSpeaking }: { briefing: string; onSpeakin
     speak(briefingRef.current, () => onSpeakingRef.current(false));
   }
 
-  async function start() {
-    setOn(true);
-    setPlayed(false);
-    setGpsError(null);
-    playedRef.current = false;
-    sawMoving.current = false;
-    chime();
+  async function requestWakeLock() {
     try {
       const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<WakeLock> } };
       wake.current = (await nav.wakeLock?.request("screen")) ?? null;
     } catch {
       /* screen may dim; not fatal */
     }
+  }
+
+  async function start() {
+    setOn(true);
+    setPlayed(false);
+    setKmh(null);
+    setGpsError(null);
+    playedRef.current = false;
+    sawMoving.current = false;
+    // Speaking inside the tap also "unlocks" speech on iPhones, so the briefing can play later from GPS
+    speak("Ride mode on. Briefing plays when you slow down.");
+    await requestWakeLock();
     if (!("geolocation" in navigator)) return setGpsError("No GPS on this device. Use the demo button.");
     watchId.current = navigator.geolocation.watchPosition(
       (pos) => {
@@ -60,7 +66,8 @@ export function RideMode({ briefing, onSpeaking }: { briefing: string; onSpeakin
         if (v >= MOVING_KMH) sawMoving.current = true;
         if (v <= SLOW_KMH && sawMoving.current) play();
       },
-      (err) => setGpsError(err.message || "GPS unavailable"),
+      (err) =>
+        setGpsError(err.code === err.PERMISSION_DENIED ? "Location blocked. Use the demo button." : "GPS unavailable"),
       { enableHighAccuracy: true, maximumAge: 1000 },
     );
   }
@@ -73,6 +80,15 @@ export function RideMode({ briefing, onSpeaking }: { briefing: string; onSpeakin
     setOn(false);
     setKmh(null);
   }
+
+  useEffect(() => {
+    if (!on) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") requestWakeLock();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [on]);
 
   useEffect(() => () => {
     if (watchId.current != null) navigator.geolocation.clearWatch(watchId.current);
@@ -104,7 +120,7 @@ export function RideMode({ briefing, onSpeaking }: { briefing: string; onSpeakin
           {played ? "Briefing played" : "Riding: briefing plays when you slow down"}
         </span>
         <button type="button" onClick={stop} className="ml-auto text-sm text-muted underline">
-          Stop
+          End ride
         </button>
       </div>
       <p className="mt-1 text-sm text-muted">
