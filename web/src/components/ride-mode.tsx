@@ -1,0 +1,125 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { chime, speak } from "@/lib/speech";
+
+// Speed-aware briefing: while riding, only a chime. The briefing plays once you slow down.
+// Real GPS speed when available, plus a demo button to fake "slowing down" on stage.
+
+const SLOW_KMH = 10;
+const MOVING_KMH = 15;
+
+type WakeLock = { release: () => Promise<void> };
+
+export function RideMode({ briefing, onSpeaking }: { briefing: string; onSpeaking: (v: boolean) => void }) {
+  const [on, setOn] = useState(false);
+  const [kmh, setKmh] = useState<number | null>(null);
+  const [played, setPlayed] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+
+  const watchId = useRef<number | null>(null);
+  const wake = useRef<WakeLock | null>(null);
+  const sawMoving = useRef(false);
+  const playedRef = useRef(false);
+  const briefingRef = useRef(briefing);
+  const onSpeakingRef = useRef(onSpeaking);
+
+  useEffect(() => {
+    briefingRef.current = briefing;
+    onSpeakingRef.current = onSpeaking;
+  });
+
+  function play() {
+    if (playedRef.current) return;
+    playedRef.current = true;
+    setPlayed(true);
+    onSpeakingRef.current(true);
+    speak(briefingRef.current, () => onSpeakingRef.current(false));
+  }
+
+  async function start() {
+    setOn(true);
+    setPlayed(false);
+    setGpsError(null);
+    playedRef.current = false;
+    sawMoving.current = false;
+    chime();
+    try {
+      const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<WakeLock> } };
+      wake.current = (await nav.wakeLock?.request("screen")) ?? null;
+    } catch {
+      /* screen may dim; not fatal */
+    }
+    if (!("geolocation" in navigator)) return setGpsError("No GPS on this device. Use the demo button.");
+    watchId.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const s = pos.coords.speed;
+        if (s == null || Number.isNaN(s)) return;
+        const v = s * 3.6;
+        setKmh(v);
+        if (v >= MOVING_KMH) sawMoving.current = true;
+        if (v <= SLOW_KMH && sawMoving.current) play();
+      },
+      (err) => setGpsError(err.message || "GPS unavailable"),
+      { enableHighAccuracy: true, maximumAge: 1000 },
+    );
+  }
+
+  function stop() {
+    if (watchId.current != null) navigator.geolocation.clearWatch(watchId.current);
+    watchId.current = null;
+    wake.current?.release().catch(() => {});
+    wake.current = null;
+    setOn(false);
+    setKmh(null);
+  }
+
+  useEffect(() => () => {
+    if (watchId.current != null) navigator.geolocation.clearWatch(watchId.current);
+    wake.current?.release().catch(() => {});
+  }, []);
+
+  const demo = process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
+
+  if (!on) {
+    return (
+      <button
+        type="button"
+        onClick={start}
+        className="h-12 w-full rounded-xl border border-line bg-panel-2 font-semibold active:bg-line"
+      >
+        🛵 Start ride mode
+      </button>
+    );
+  }
+
+  return (
+    <div className="rounded-xl border border-accent/40 bg-accent/10 p-3">
+      <div className="flex items-center gap-2">
+        <span className="relative flex h-3 w-3">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
+          <span className="relative inline-flex h-3 w-3 rounded-full bg-accent" />
+        </span>
+        <span className="font-semibold">
+          {played ? "Briefing played" : "Riding: briefing plays when you slow down"}
+        </span>
+        <button type="button" onClick={stop} className="ml-auto text-sm text-muted underline">
+          Stop
+        </button>
+      </div>
+      <p className="mt-1 text-sm text-muted">
+        {kmh != null ? `${Math.round(kmh)} km/h` : "Waiting for GPS speed…"}
+        {gpsError && ` · ${gpsError}`}
+      </p>
+      {demo && !played && (
+        <button
+          type="button"
+          onClick={play}
+          className="mt-3 h-11 w-full rounded-lg border border-dashed border-accent/60 text-sm font-medium text-accent"
+        >
+          Demo: simulate slowing down
+        </button>
+      )}
+    </div>
+  );
+}
