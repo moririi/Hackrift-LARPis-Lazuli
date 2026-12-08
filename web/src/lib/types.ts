@@ -24,10 +24,14 @@ export type BuildingType = "hdb" | "condo" | "office" | "mall" | "other";
 /** How a rule feels to a rider: good news, a hassle, or a blocker. Drives colour. */
 export type Tone = "good" | "warn" | "bad";
 
+export type LatLng = { lat: number; lng: number };
+
 export type ClaimValue = {
   text: string;
   tone?: Tone;
   time_condition?: string | null;
+  /** exact spot for this rule (rider parking, gate...). Powers "Navigate to rider entrance". */
+  location?: LatLng | null;
 };
 
 export type Claim = {
@@ -52,6 +56,8 @@ export type Building = {
   area?: string | null;
   building_type: BuildingType;
   mcst_no?: string | null;
+  /** building entrance / centroid (buildings.location in the database) */
+  location?: LatLng | null;
   /** true for made-up demo buildings: shown with a "Sample" label */
   sample?: boolean;
 };
