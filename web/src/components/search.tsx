@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { BuildingWithClaims, LatLng } from "@/lib/types";
 import { currentPosition, distanceM, formatDistance, NEARBY_M } from "@/lib/geo";
 import { currentRules } from "@/lib/trust";
 import { verdict } from "@/lib/briefing";
 import { useLocalStore, withLocal } from "@/lib/local-store";
-import { canListen, listenOnce } from "@/lib/speech";
+import { canListen, listen } from "@/lib/speech";
 import { useClientValue } from "@/lib/use-client";
 import { SampleBadge, TONE_TEXT, ToneDot } from "./ui";
 
@@ -16,6 +16,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
   const [q, setQ] = useState("");
   const [listening, setListening] = useState(false);
+  const stopListening = useRef<(() => void) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const store = useLocalStore();
   const micSupported = useClientValue(canListen, false);
@@ -51,17 +52,23 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
   }
 
   async function onMic() {
+    // second tap while listening = stop and use what was heard
+    if (listening) return stopListening.current?.();
     setError(null);
     setListening(true);
+    const { result, stop } = listen();
+    stopListening.current = stop;
     try {
-      const text = await listenOnce();
+      const text = await result;
       if (text) setQ(text.replace(/[.?!]$/, ""));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't hear that");
     } finally {
+      stopListening.current = null;
       setListening(false);
     }
   }
+
 
   return (
     <div className="flex flex-col gap-4">
@@ -88,13 +95,13 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
           <button
             type="button"
             onClick={onMic}
-            disabled={listening}
-            aria-label={listening ? "Listening" : "Say the building name"}
+            aria-pressed={listening}
+            aria-label={listening ? "Stop listening" : "Say the building name"}
             className={`grid h-14 w-14 shrink-0 place-items-center rounded-xl text-2xl ${
               listening ? "animate-pulse bg-bad text-white" : "bg-accent text-accent-ink"
             }`}
           >
-            🎤
+            {listening ? "■" : "🎤"}
           </button>
         )}
       </div>
@@ -106,6 +113,11 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
       >
         {locating ? "Finding you…" : pos ? "📍 Update my location" : "📍 Near me"}
       </button>
+      {listening && (
+        <p className="-mt-2 text-sm text-bad" aria-live="polite">
+          Listening… say the building name. Tap ■ to stop.
+        </p>
+      )}
       {error && <p className="text-sm text-bad">{error}</p>}
 
       {here && (

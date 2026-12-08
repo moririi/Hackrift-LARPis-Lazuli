@@ -59,7 +59,7 @@ type Recognition = {
   lang: string;
   interimResults: boolean;
   maxAlternatives: number;
-  onresult: ((e: { results: { 0: { transcript: string } }[] }) => void) | null;
+  onresult: ((e: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -76,19 +76,47 @@ export function canListen() {
   return !!Recognizer();
 }
 
-/** Listen for one phrase. Resolves with the text ("" if nothing was heard). */
-export function listenOnce(lang = "en-SG"): Promise<string> {
+const LISTEN_ERRORS: Record<string, string> = {
+  "not-allowed": "Microphone blocked. Allow it in the browser settings.",
+  "service-not-allowed": "Microphone blocked. Allow it in the browser settings.",
+  "audio-capture": "No microphone found.",
+  network: "Voice input needs an internet connection.",
+};
+
+/**
+ * Listen for one phrase. `result` resolves with the text ("" if nothing was heard).
+ * Call `stop()` to finish early: whatever was heard so far is used. Stops by itself after `maxMs`.
+ */
+export function listen(lang = "en-SG", maxMs = 8000): { result: Promise<string>; stop: () => void } {
   const R = Recognizer();
-  if (!R) return Promise.reject(new Error("Voice input isn't supported in this browser"));
-  return new Promise((resolve, reject) => {
-    const r = new R();
-    let text = "";
+  if (!R) return { result: Promise.reject(new Error("Voice input isn't supported in this browser")), stop: () => {} };
+  const r = new R();
+  let text = "";
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    clearTimeout(timer);
+    try {
+      r.stop();
+    } catch {
+      /* already stopped */
+    }
+  };
+  const result = new Promise<string>((resolve, reject) => {
     r.lang = lang;
-    r.interimResults = false;
+    r.interimResults = true; // keep what was heard so far, so stopping early still gives text
     r.maxAlternatives = 1;
-    r.onresult = (e) => (text = e.results[0][0].transcript);
-    r.onerror = (e) => (e.error === "no-speech" ? resolve("") : reject(new Error(e.error)));
-    r.onend = () => resolve(text);
+    r.onresult = (e) => (text = Array.from(e.results, (res) => res[0].transcript).join(" ").trim());
+    r.onerror = (e) => {
+      clearTimeout(timer);
+      if (e.error === "no-speech" || e.error === "aborted") resolve(text);
+      else reject(new Error(LISTEN_ERRORS[e.error] ?? `Voice input failed (${e.error})`));
+    };
+    r.onend = () => {
+      clearTimeout(timer);
+      resolve(text);
+    };
     r.start();
+    timer = setTimeout(stop, maxMs);
   });
+  return { result, stop };
 }
