@@ -222,7 +222,8 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
 
       {/* Sticky bottom bar. "Add a tip" is the main action: most buildings post no rules,
           so riders' voice tips are the main source. "Sign" is secondary (signs are rare). */}
-      <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+      {/* z-40: stays above the map and cards while scrolling (same layer as the header) */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div className="mx-auto flex max-w-md gap-3 px-4 py-3">
           <Link
             href={`/b/${building.id}/snap`}

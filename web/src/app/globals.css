@@ -67,6 +67,9 @@ body {
   position: relative;
   z-index: 0;
   isolation: isolate;
+  /* Own compositing layer: makes iPhone Safari clip the map tiles to the rounded corners
+     and keep them in this layer, instead of drawing them over fixed/sticky bars */
+  transform: translateZ(0);
   background: var(--color-panel-2);
   font-family: var(--font-sans);
 }
