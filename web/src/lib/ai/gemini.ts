@@ -36,6 +36,7 @@ export function inline(data: ArrayBuffer, mimeType: string): Part {
 }
 
 const KEY_REJECTED = /api key|permission|401|403/i;
+const QUOTA = /429|resource_exhausted|quota|rate limit/i;
 const BUSY = /503|unavailable|overloaded|high demand|429|resource_exhausted|quota|rate limit|500|internal|timeout|timed out|abort|fetch failed|ECONNRESET/i;
 const MISSING = /404|not found/i;
 const BAD_REQUEST = /400|invalid_argument|schema/i;
@@ -109,6 +110,7 @@ export async function geminiJson<T>({
   let text: string | undefined;
   let lastError = "";
   let allMissing = true;
+  let quotaHit = false;
 
   for (const model of MODELS) {
     const left = deadline - Date.now();
@@ -122,6 +124,7 @@ export async function geminiJson<T>({
       console.error(`[gemini] ${model} failed:`, lastError.slice(0, 500));
       if (KEY_REJECTED.test(lastError)) throw new AiError("The AI key was rejected. Check GEMINI_API_KEY.");
       if (!MISSING.test(lastError)) allMissing = false;
+      if (QUOTA.test(lastError)) quotaHit = true;
       if (!BUSY.test(lastError) && !MISSING.test(lastError)) {
         throw new AiError(`The AI request failed (${short(lastError)}). Try again.`);
       }
@@ -133,7 +136,12 @@ export async function geminiJson<T>({
     if (lastError && allMissing) {
       throw new AiError(`AI model "${GEMINI_MODEL}" not found. Set GEMINI_MODEL (run npm run ai:check).`);
     }
-    throw new AiError("The AI is very busy right now. Try again in a minute, or type the tip.");
+    if (quotaHit) {
+      throw new AiError(
+        `The AI's usage limit is used up for now (Google quota: ${short(lastError)}). Wait a minute and try again; if it keeps happening, the daily free limit is reached.`,
+      );
+    }
+    throw new AiError(`The AI is very busy right now (${short(lastError)}). Try again in a minute, or type the tip.`);
   }
   if (!text) throw new AiError("The AI returned nothing (the photo or audio may have been blocked). Try again.");
   try {
