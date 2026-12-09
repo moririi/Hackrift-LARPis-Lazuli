@@ -6,10 +6,15 @@ import type { BuildingWithClaims } from "@/lib/types";
 import { currentRules, FIELD_LABEL, shortDate, type CurrentRule } from "@/lib/trust";
 import { templateBriefing, verdict } from "@/lib/briefing";
 import { BAND_LABEL, deliveryScore, type DeliveryScore } from "@/lib/score";
+import { customerMessage } from "@/lib/customer-message";
 import { resetLocal, useLocalStore, vote, withLocal } from "@/lib/local-store";
 import { canSpeak, speak, stopSpeaking } from "@/lib/speech";
 import { useClientValue } from "@/lib/use-client";
+import { LANGS, type Lang } from "@/lib/lang";
+import { useHasVoice, useLang } from "@/lib/lang-store";
 import { BuildingMap, mapPins, type Pin } from "./building-map";
+import { MessageCustomer } from "./message-customer";
+import { MotoLots } from "./moto-lots";
 import { Navigate } from "./navigate";
 import { RideMode } from "./ride-mode";
 import {
@@ -35,10 +40,16 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
   );
   const score = useMemo(() => deliveryScore(rules), [rules]);
   const pins = useMemo(() => mapPins(building, rules), [building, rules]);
+  const message = useMemo(() => customerMessage(building.name, rules), [building.name, rules]);
   const v = verdict(rules);
   const template = templateBriefing(building.name, rules);
-  const aiBriefing = useAiBriefing(building.name, rules);
+  const [lang, setLang] = useLang(); // briefing language picked on this phone
+  const ai = useAiBriefing(building.name, rules, lang);
+  const aiBriefing = ai.text;
   const briefing = aiBriefing ?? template;
+  // The template is English, so it's read in English even when another language is picked
+  const briefingLang: Lang = aiBriefing ? lang : "en";
+  const voiceOk = useHasVoice(briefingLang);
   const [speaking, setSpeaking] = useState(false);
   const speechOk = useClientValue(canSpeak, true);
   const added = store.claims.filter((c) => c.building_id === building.id).length;
@@ -53,7 +64,7 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
       setSpeaking(false);
     } else {
       setSpeaking(true);
-      speak(briefing, () => setSpeaking(false));
+      speak(briefing, () => setSpeaking(false), briefingLang);
     }
   }
 
@@ -94,6 +105,30 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
 
           <ScoreBar score={score} />
 
+          {/* Briefing language switch: English / Malay / Mandarin */}
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted">Briefing in</span>
+            <div role="group" aria-label="Briefing language" className="flex flex-1 gap-1 rounded-2xl bg-panel-2 p-1">
+              {(Object.keys(LANGS) as Lang[]).map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  aria-pressed={lang === l}
+                  onClick={() => {
+                    stopSpeaking();
+                    setSpeaking(false);
+                    setLang(l);
+                  }}
+                  className={`h-10 flex-1 rounded-xl text-sm font-semibold ${
+                    lang === l ? "bg-accent text-accent-ink" : "text-muted active:bg-line"
+                  }`}
+                >
+                  {LANGS[l].short}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Spoken briefing */}
           <button
             type="button"
@@ -105,16 +140,32 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
           </button>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-accent-soft">
-              {aiBriefing ? "AI briefing" : "Briefing"}
+              {aiBriefing ? `AI briefing · ${LANGS[lang].name}` : "Briefing"}
             </p>
             <p className="mt-1 text-lg leading-snug" aria-live="polite">
               {briefing}
             </p>
           </div>
+          {/* Picked Malay/Mandarin but only the English template is available */}
+          {lang !== "en" && !aiBriefing && (
+            <p className="text-sm text-warn">
+              {ai.settled
+                ? `${LANGS[lang].name} briefing needs the AI, which isn't available right now. Showing English.`
+                : `Writing the ${LANGS[lang].name} briefing…`}
+            </p>
+          )}
+          {speechOk && !voiceOk && (
+            <p className="text-sm text-warn">
+              This phone has no {LANGS[briefingLang].name} voice. It may read with another voice; the text above is correct.
+            </p>
+          )}
           {!speechOk && <p className="text-sm text-bad">This browser can&apos;t speak. Read the text above.</p>}
-          <RideMode briefing={briefing} onSpeaking={setSpeaking} />
+          <RideMode briefing={briefing} lang={briefingLang} onSpeaking={setSpeaking} />
         </div>
       </section>
+
+      {/* Ready-made message for the customer, only when riders can't go up */}
+      {message && <MessageCustomer message={message} />}
 
       {/* Getting there: mini map + Google Maps / Waze buttons */}
       <Panel className="flex flex-col gap-3">
@@ -131,6 +182,13 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
         )}
         <Navigate building={building} rules={rules} />
       </Panel>
+
+      {/* Live free motorcycle lots at nearby HDB carparks */}
+      {building.location && (
+        <Panel>
+          <MotoLots at={building.location} />
+        </Panel>
+      )}
 
       {/* Rules */}
       <div className="flex items-baseline justify-between">
@@ -239,6 +297,11 @@ function ScoreBar({ score }: { score: DeliveryScore }) {
         <li className="pt-1 text-xs text-muted">
           Based on rider reports · {score.known} of {score.total} checks known · LTA/URA delivery guide checklist
         </li>
+        <li>
+          <Link href="/scores" className="text-sm font-semibold text-accent-soft">
+            See all buildings ranked →
+          </Link>
+        </li>
       </ul>
     </details>
   );
@@ -304,9 +367,11 @@ function VoteButton({ active, onClick, label, bad }: { active: boolean; onClick:
 
 const briefingCache = new Map<string, string | null>();
 
-function useAiBriefing(name: string, rules: CurrentRule[]): string | null {
+// Returns the AI text (or null) and `settled`: false while a request for these rules + language is still running.
+function useAiBriefing(name: string, rules: CurrentRule[], lang: Lang): { text: string | null; settled: boolean } {
   const key = JSON.stringify({
     name,
+    lang,
     rules: rules.map((r) => ({
       field: r.field,
       value: r.value.text,
@@ -320,7 +385,7 @@ function useAiBriefing(name: string, rules: CurrentRule[]): string | null {
     })),
   });
   // What the rules SAY. If only counts changed, the previous AI text is still true while the new one loads.
-  const content = JSON.stringify([name, rules.map((r) => [r.field, r.value.text, r.value.time_condition, r.status])]);
+  const content = JSON.stringify([name, lang, rules.map((r) => [r.field, r.value.text, r.value.time_condition, r.status])]);
   const [result, setResult] = useState<{ content: string; text: string | null } | null>(null);
 
   useEffect(() => {
@@ -337,8 +402,12 @@ function useAiBriefing(name: string, rules: CurrentRule[]): string | null {
         const text = res.status === 200 ? ((await res.json()).briefing as string) : null;
         briefingCache.set(key, text);
         setResult({ content, text });
-      } catch {
-        /* aborted or offline: keep what we have */
+      } catch (e) {
+        // Leaving the page / rules changed (abort): ignore. Offline or server error: give up on AI for
+        // these rules, so the screen stops saying "Writing…" and keeps the template briefing.
+        if (e instanceof DOMException && e.name === "AbortError") return;
+        briefingCache.set(key, null);
+        setResult({ content, text: null });
       }
     }, 400);
     return () => {
@@ -347,9 +416,9 @@ function useAiBriefing(name: string, rules: CurrentRule[]): string | null {
     };
   }, [key, content, rules.length]);
 
-  if (!rules.length) return null;
-  if (briefingCache.has(key)) return briefingCache.get(key) ?? null;
+  if (!rules.length) return { text: null, settled: true };
+  if (briefingCache.has(key)) return { text: briefingCache.get(key) ?? null, settled: true };
   // While a new AI briefing loads: reuse the last one only if the rules still say the same thing
   // (e.g. a vote changed a count). If a rule changed, show the template, never an outdated briefing.
-  return result?.content === content ? result.text : null;
+  return { text: result?.content === content ? result.text : null, settled: false };
 }
