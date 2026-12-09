@@ -105,7 +105,7 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
       </div>
 
       {/* Search bar: magnifier, text box and mic button in one rounded field */}
-      <div className="flex h-14 items-center gap-2 rounded-2xl border border-line bg-panel pl-4 pr-1.5 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/40">
+      <div className="flex h-14 items-center gap-2 rounded-2xl border border-line bg-panel pl-4 pr-1.5">
         <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />

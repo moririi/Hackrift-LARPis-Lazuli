@@ -150,7 +150,7 @@ export function TipRecorder({ building }: { building: { id: string; name: string
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               placeholder="e.g. Park at the motorcycle lots behind Block B"
-              className="rounded-xl border border-line bg-panel p-3 text-base placeholder:text-muted/60 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
+              className="rounded-xl border border-line bg-panel p-3 text-base placeholder:text-muted/60 focus:border-accent focus:outline-none"
             />
             <button
               type="submit"
