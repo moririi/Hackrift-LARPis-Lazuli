@@ -285,7 +285,7 @@ function ScoreBar({ score }: { score: DeliveryScore }) {
           ⌄
         </span>
       </summary>
-      {/* Checklist from the LTA/URA delivery guide */}
+      {/* Our delivery checklist (lib/score.ts) */}
       <ul className="mt-3 flex flex-col gap-1.5 border-t border-line pt-3 text-sm">
         {score.items.map((i) => (
           <li key={i.key} className="flex items-center gap-2">
@@ -295,7 +295,7 @@ function ScoreBar({ score }: { score: DeliveryScore }) {
           </li>
         ))}
         <li className="pt-1 text-xs text-muted">
-          Based on rider reports · {score.known} of {score.total} checks known · LTA/URA delivery guide checklist
+          Based on rider reports · {score.known} of {score.total} checks known
         </li>
         <li>
           <Link href="/scores" className="text-sm font-semibold text-accent-soft">

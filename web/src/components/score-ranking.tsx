@@ -47,7 +47,7 @@ export function ScoreRanking({ buildings }: { buildings: BuildingWithClaims[] })
           </p>
           <p className="mt-1 font-medium">scored buildings are rider-friendly (70+)</p>
           <p className="mt-2 text-sm text-muted">
-            Each building is checked against the LTA/URA delivery guide: rider parking, a 15-minute grace period,
+            Each building is checked against our delivery checklist: rider parking, a 15-minute grace period,
             ride-in access, lift access, lockers or easy drop-off, and posted rules. Good = full marks, a hassle = half,
             a blocker = none. Checks with no report yet are left out.
           </p>

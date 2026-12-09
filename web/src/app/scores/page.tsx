@@ -5,7 +5,7 @@ import { ScoreRanking } from "@/components/score-ranking";
 
 // /scores: every building ranked by Delivery-Friendly Score.
 // For riders (pick easy orders), condo managers (a public reason to improve) and agencies
-// (where the LTA/URA delivery guide has been adopted).
+// (which buildings are easy or hard to deliver to).
 
 export const metadata: Metadata = { title: "Delivery-Friendly Scores · Rider Copilot" };
 
