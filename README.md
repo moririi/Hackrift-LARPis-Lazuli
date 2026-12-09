@@ -61,5 +61,6 @@ Database: create a free Supabase project, enable PostGIS, then run `supabase/mig
 
 - © OpenStreetMap contributors (ODbL)
 - BCA MCST list and other datasets from data.gov.sg (Singapore Open Data Licence)
-- OneMap, Singapore Land Authority
+- OneMap, Singapore Land Authority (map tiles on the building page)
+- HDB Carpark Information and Carpark Availability from data.gov.sg (Singapore Open Data Licence): live free motorcycle lots
 - MERaLiON speech models, A*STAR (credit required)

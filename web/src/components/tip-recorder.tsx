@@ -103,11 +103,12 @@ export function TipRecorder({ building }: { building: { id: string; name: string
 
   return (
     <div className="flex flex-col gap-4">
+      {/* Back to the building: same pill as the building page's "All buildings" */}
+      <Link href={`/b/${building.id}`} className="flex h-10 max-w-full items-center gap-1 self-start rounded-full border border-line bg-panel pl-3 pr-4 text-sm font-medium text-muted active:bg-panel-2">
+        <span aria-hidden>←</span> <span className="truncate">{building.name}</span>
+      </Link>
       <div>
-        <Link href={`/b/${building.id}`} className="text-sm text-muted">
-          ← {building.name}
-        </Link>
-        <h1 className="mt-1 text-2xl font-bold">Add a tip</h1>
+        <h1 className="text-2xl font-bold">Add a tip</h1>
         <p className="text-muted">5 seconds. Any language, Singlish OK. e.g. &ldquo;Guard say cannot leave at guardhouse, must go up.&rdquo;</p>
       </div>
 
@@ -117,7 +118,7 @@ export function TipRecorder({ building }: { building: { id: string; name: string
             type="button"
             onClick={() => (status === "recording" ? stopRecording() : record())}
             className={`flex h-24 items-center justify-center gap-3 rounded-2xl text-2xl font-bold ${
-              status === "recording" ? "animate-pulse bg-bad text-white" : "bg-accent text-accent-ink"
+              status === "recording" ? "animate-pulse bg-bad text-white" : "bg-gradient-to-r from-accent to-accent-2 text-accent-ink shadow-lg shadow-accent/30"
             }`}
           >
             {status === "recording"
@@ -163,7 +164,7 @@ export function TipRecorder({ building }: { building: { id: string; name: string
         </>
       )}
 
-      {status === "thinking" && <p className="animate-pulse text-lg text-accent">Understanding your tip…</p>}
+      {status === "thinking" && <p className="animate-pulse text-lg text-accent-soft">Understanding your tip…</p>}
 
       {status === "review" && result && (
         <>

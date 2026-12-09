@@ -56,11 +56,12 @@ export function SnapSign({ building }: { building: { id: string; name: string } 
 
   return (
     <div className="flex flex-col gap-4">
+      {/* Back to the building: same pill as the building page's "All buildings" */}
+      <Link href={`/b/${building.id}`} className="flex h-10 max-w-full items-center gap-1 self-start rounded-full border border-line bg-panel pl-3 pr-4 text-sm font-medium text-muted active:bg-panel-2">
+        <span aria-hidden>←</span> <span className="truncate">{building.name}</span>
+      </Link>
       <div>
-        <Link href={`/b/${building.id}`} className="text-sm text-muted">
-          ← {building.name}
-        </Link>
-        <h1 className="mt-1 text-2xl font-bold">Snap a sign</h1>
+        <h1 className="text-2xl font-bold">Snap a sign</h1>
         <p className="text-muted">Site plan, lift lobby, parking or delivery rules. The AI reads it, you check it.</p>
       </div>
 
@@ -74,7 +75,7 @@ export function SnapSign({ building }: { building: { id: string; name: string } 
           className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl font-bold ${
             status === "review"
               ? "order-last h-12 border border-line bg-panel-2 text-base text-ink"
-              : "h-16 bg-accent text-xl text-accent-ink"
+              : "h-16 bg-gradient-to-r from-accent to-accent-2 text-accent-ink shadow-lg shadow-accent/30 text-xl"
           }`}
         >
           📷 {preview ? "Retake photo" : "Take a photo"}
@@ -91,7 +92,7 @@ export function SnapSign({ building }: { building: { id: string; name: string } 
         </label>
       )}
       {status === "error" && <p className="text-bad">{error}</p>}
-      {status === "reading" && <p className="animate-pulse text-lg text-accent">Reading the sign…</p>}
+      {status === "reading" && <p className="animate-pulse text-lg text-accent-soft">Reading the sign…</p>}
 
       {status === "review" && result && (
         <>
