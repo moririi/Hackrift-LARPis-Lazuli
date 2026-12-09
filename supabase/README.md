@@ -8,7 +8,8 @@ Without these steps the app still runs: it shows the made-up sample buildings an
 3. **SQL editor** → paste and run, in this order:
    1. `migrations/0001_init.sql`: tables, views, read/insert rules
    2. `migrations/0002_app_fit.sql`: `area` + `sample` columns, `buildings_api` view (plain lat/lng), automatic "disputed" status, vote change/undo rules
-   3. `seed.sql`: the 4 sample buildings (still labelled "Sample") + seeded votes. Fill in Part B with the real buildings from the field team.
+   3. `migrations/0003_any_building.sql`: lets the app add any Singapore building found through OneMap search (one row per postal code)
+   4. `seed.sql`: the 4 sample buildings (still labelled "Sample") + seeded votes. Fill in Part B with the real buildings from the field team.
 
 ## 2. Connect the app
 **Project Settings → API**: copy the Project URL and the `anon` `public` key.

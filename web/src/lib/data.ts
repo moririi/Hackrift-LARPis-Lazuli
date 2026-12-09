@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { SAMPLE_BUILDINGS } from "./sample-data";
 import { getSupabase, isUuid, RIDER_COOKIE } from "./supabase";
+import { placeByPostal, type Place } from "./onemap";
 import type { Building, BuildingWithClaims, Claim, ClaimValue } from "./types";
 
 // The ONE place the front end reads building data from (server side only).
@@ -34,11 +35,21 @@ export async function getBuildings(): Promise<BuildingWithClaims[]> {
     const claim = toClaim(row, myVotes);
     byBuilding.set(claim.building_id, [...(byBuilding.get(claim.building_id) ?? []), claim]);
   }
-  return buildings.data.map((row) => ({ ...toBuilding(row), claims: byBuilding.get(row.id) ?? [] }));
+  return buildings.data
+    .map((row) => ({ ...toBuilding(row), claims: byBuilding.get(row.id) ?? [] }))
+    // Buildings added from a OneMap search stay off the home list until someone reports a rule
+    .filter((b) => b.claims.length > 0 || b.sample);
 }
+
+/** Link to any Singapore building found on OneMap: /b/sg-<postal code>. */
+export const placeId = (postal: string) => `sg-${postal}`;
+const PLACE_ID = /^sg-(\d{6})$/;
 
 /** One building with all its claims. Used by the building, snap-a-sign and tip pages. */
 export async function getBuilding(id: string): Promise<BuildingWithClaims | null> {
+  const postal = id.match(PLACE_ID)?.[1];
+  if (postal) return buildingForPostal(postal);
+
   const db = getSupabase();
   if (!db) return sampleBuilding(id);
 
@@ -57,6 +68,67 @@ export async function getBuilding(id: string): Promise<BuildingWithClaims | null
   }
   if (!building.data) return null;
   return { ...toBuilding(building.data), claims: claims.data.map((row) => toClaim(row, myVotes)) };
+}
+
+// ---------------------------------------------------------------
+// Any Singapore building, by postal code (search results from OneMap)
+// 1. Already in our database (or the samples)? Use that.
+// 2. Otherwise look it up on OneMap and save it as a new building (seed_source 'onemap'),
+//    so riders' tips have a real building id to attach to.
+// 3. If saving isn't possible (no database, or 0003_any_building.sql not run yet),
+//    still show the page: rules added then stay on this phone.
+// ---------------------------------------------------------------
+async function buildingForPostal(postal: string): Promise<BuildingWithClaims | null> {
+  const db = getSupabase();
+  if (db) {
+    const found = await db.from("buildings_api").select("id").eq("postal_code", postal).limit(1).maybeSingle();
+    if (found.data) return getBuilding(String(found.data.id));
+    if (found.error) console.error("Supabase postal lookup failed:", found.error);
+  } else {
+    const sample = SAMPLE_BUILDINGS.find((b) => b.postal_code === postal);
+    if (sample) return sample;
+  }
+
+  let place: Place | null;
+  try {
+    place = await placeByPostal(postal);
+  } catch (e) {
+    console.error("[onemap] lookup failed:", e);
+    return null;
+  }
+  if (!place) return null;
+
+  const building: BuildingWithClaims = {
+    id: placeId(postal),
+    name: place.name,
+    postal_code: postal,
+    area: place.street,
+    building_type: /\bhdb\b/i.test(place.name) ? "hdb" : "other",
+    location: place.location,
+    claims: [],
+  };
+  if (!db) return building;
+
+  const saved = await db
+    .from("buildings")
+    .insert({
+      name: building.name,
+      postal_code: postal,
+      area: building.area,
+      building_type: building.building_type,
+      location: `SRID=4326;POINT(${place.location.lng} ${place.location.lat})`, // longitude first
+      seed_source: "onemap",
+    })
+    .select("id")
+    .single();
+  if (saved.data) return { ...building, id: String(saved.data.id) };
+  if (saved.error?.code === "23505") {
+    // Someone else saved it a moment ago: use theirs
+    const again = await db.from("buildings_api").select("id").eq("postal_code", postal).limit(1).maybeSingle();
+    if (again.data) return getBuilding(String(again.data.id));
+  }
+  console.error("Couldn't save the OneMap building (run supabase/migrations/0003_any_building.sql):", saved.error?.message);
+  return building;
 }
 
 function sampleBuilding(id: string): BuildingWithClaims | null {
