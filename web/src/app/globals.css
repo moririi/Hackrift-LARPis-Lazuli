@@ -2,26 +2,28 @@
 
 /* ---------------------------------------------------------------
    Theme tokens
-   Used on: every page (/, /b/[id], /b/[id]/snap, /b/[id]/tip)
-   Rider Copilot: dark, high contrast, violet accent. Built for a phone on a handlebar mount.
+   Used on: every page (/, /scores, /b/[id], /b/[id]/snap, /b/[id]/tip, 404)
+   Rider Copilot "Mission + Treat, orange": black, graphite cards, one orange accent.
+   Colour split follows the 60-30-10 rule:
+     60% black page background (bg), 30% graphite cards and bars (panel),
+     10% orange (accent), only on things you tap or must notice (main buttons, score ring, map pin).
    Tailwind turns each --color-* into classes, e.g. --color-accent -> bg-accent / text-accent.
    --------------------------------------------------------------- */
 @theme inline {
-  --color-bg: #0c0a14;          /* page background: near-black with a violet tint */
-  --color-panel: #17141f;       /* cards */
-  --color-panel-2: #211d2e;     /* raised parts inside cards, secondary buttons */
-  --color-line: #2f2a42;        /* borders and dividers */
-  --color-ink: #f4f2fb;         /* main text */
-  --color-muted: #a7a2bd;       /* secondary text */
-  --color-accent: #8b5cf6;      /* violet: main buttons, highlights */
-  --color-accent-soft: #c4b5fd; /* lighter violet: small accent text on dark backgrounds */
-  --color-accent-ink: #ffffff;  /* text on violet buttons */
-  --color-accent-2: #d946ef;    /* fuchsia: second colour, only in gradients */
-  --color-good: #34d399;        /* good news for riders (green) */
-  --color-warn: #fb923c;        /* a hassle (orange, not yellow) */
+  --color-bg: #0a0a0a;          /* 60%: page background, near-black */
+  --color-panel: #1a1a1a;       /* 30%: cards, header, bottom bar, secondary buttons */
+  --color-panel-2: #0a0a0a;     /* boxes INSIDE a card: same black as the page, so they look cut in */
+  --color-line: #2a2a2a;        /* thin borders and dividers */
+  --color-ink: #f5f5f5;         /* main text */
+  --color-muted: #9a9a9a;       /* secondary text and small labels */
+  --color-accent: #ff7a1a;      /* 10%: orange, main buttons and highlights */
+  --color-accent-soft: #ffa05c; /* lighter orange: small accent text on black/graphite */
+  --color-accent-ink: #0a0a0a;  /* text on orange buttons (black reads better than white on orange) */
+  --color-good: #4ade80;        /* good news for riders (green) */
+  --color-warn: #fbbf24;        /* a hassle: amber, NOT orange, so a warning never looks like a button */
   --color-bad: #f87171;         /* a blocker (red) */
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-barlow);              /* body text */
+  --font-display: var(--font-barlow-condensed); /* big headings and score numbers (class: font-display) */
 }
 
 /* ---------------------------------------------------------------
@@ -79,27 +81,27 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Round pin with a letter or emoji inside. Colour comes from the modifier classes below. */
+/* Round pin with a letter or small icon inside. Colour comes from the modifier classes below. */
 .rc-pin {
   display: grid;
   place-items: center;
   width: 30px;
   height: 30px;
   border-radius: 9999px;
-  border: 2px solid #fff;
+  border: 3px solid #0a0a0a;
   font-size: 14px;
   font-weight: 700;
   color: #fff;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
 }
-.rc-pin--building { background: var(--color-accent); }  /* the building itself */
-.rc-pin--parking  { background: #10b981; }              /* where riders park */
-.rc-pin--gate     { background: #0ea5e9; }              /* which gate to use */
-.rc-pin--drop     { background: var(--color-accent-2); }/* drop-off point */
+.rc-pin--building { background: var(--color-accent); color: #0a0a0a; } /* the building itself (orange, like the design) */
+.rc-pin--parking  { background: #f5f5f5; color: #0a0a0a; }              /* where riders park: white "P" */
+.rc-pin--gate     { background: #0ea5e9; }                              /* which gate to use */
+.rc-pin--drop     { background: #16a34a; }                              /* drop-off point */
 
 /* Map attribution (OneMap licence requires it): smaller and dark to match the theme */
 .rc-map .leaflet-control-attribution {
-  background: rgb(12 10 20 / 0.75);
+  background: rgb(10 10 10 / 0.75);
   color: var(--color-muted);
   font-size: 10px;
 }

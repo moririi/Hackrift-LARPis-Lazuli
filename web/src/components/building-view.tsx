@@ -18,18 +18,20 @@ import { MotoLots } from "./moto-lots";
 import { Navigate } from "./navigate";
 import { RideMode } from "./ride-mode";
 import {
+  BackPill,
   FIELD_ICON,
   Panel,
   SampleBadge,
-  ScoreBadge,
+  ScoreRing,
+  SectionTitle,
   SourceBadge,
   TONE_BG,
-  TONE_BORDER,
   TONE_TEXT,
   ToneDot,
-  TypeTile,
+  Verdict,
   typeLabel,
 } from "./ui";
+import { IconArrow, IconCamera, IconCheck, IconChevronDown, IconMic, IconPlay, IconStop, IconX } from "./icons";
 
 export function BuildingView({ building }: { building: BuildingWithClaims }) {
   const store = useLocalStore();
@@ -70,45 +72,36 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Back button */}
-      <Link
-        href="/"
-        className="flex h-10 items-center gap-1 self-start rounded-full border border-line bg-panel pl-3 pr-4 text-sm font-medium text-muted active:bg-panel-2"
-      >
-        <span aria-hidden>←</span> All buildings
-      </Link>
+      <BackPill href="/">All buildings</BackPill>
 
-      {/* Header card: who, the verdict, the score, and the spoken briefing.
-          Violet glow border, like the "estimated arrival" card in delivery apps. */}
-      <section className="rounded-3xl bg-gradient-to-br from-accent/70 via-accent-2/40 to-transparent p-[1.5px] shadow-xl shadow-accent/10">
-        <div className="flex flex-col gap-4 rounded-[calc(1.5rem-1.5px)] bg-panel p-4">
-          <div className="flex gap-3">
-            <TypeTile type={building.building_type} size="lg" />
+      {/* Header card: who, the score ring, the verdict, and the spoken briefing (Mission + Treat design) */}
+      <section className="flex flex-col gap-4 rounded-[30px] bg-panel p-[18px]">
+          <div className="flex items-center gap-3.5">
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-bold leading-tight">{building.name}</h1>
-                {building.sample && <SampleBadge />}
-              </div>
-              <p className="text-sm text-muted">
+              <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted">
                 {[typeLabel(building.building_type), building.area, building.postal_code].filter(Boolean).join(" · ")}
               </p>
+              <h1 className="mt-1 font-display text-[2.4rem] font-semibold uppercase leading-[0.95]">{building.name}</h1>
+              {building.sample && (
+                <span className="mt-2 inline-block">
+                  <SampleBadge />
+                </span>
+              )}
             </div>
+            <ScoreRing score={score} />
           </div>
-
-          {/* One-line verdict, coloured by the worst rule */}
-          <p className={`flex items-start gap-2 rounded-2xl bg-panel-2 px-3 py-2.5 text-base font-medium ${TONE_TEXT[v.tone]}`}>
-            <span className="mt-2">
-              <ToneDot tone={v.tone} />
-            </span>
-            <span>{v.text}</span>
-          </p>
 
           <ScoreBar score={score} />
 
+          {/* One-line verdict, coloured by the worst rule */}
+          <p className="rounded-[20px] bg-bg px-3.5 py-3 text-[15px] leading-snug">
+            <Verdict tone={v.tone} text={v.text} />
+          </p>
+
           {/* Briefing language switch: English / Malay / Mandarin */}
           <div className="flex items-center gap-2">
-            <span className="text-sm text-muted">Briefing in</span>
-            <div role="group" aria-label="Briefing language" className="flex flex-1 gap-1 rounded-2xl bg-panel-2 p-1">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Briefing</span>
+            <div role="group" aria-label="Briefing language" className="flex flex-1 gap-1.5">
               {(Object.keys(LANGS) as Lang[]).map((l) => (
                 <button
                   key={l}
@@ -119,8 +112,8 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
                     setSpeaking(false);
                     setLang(l);
                   }}
-                  className={`h-10 flex-1 rounded-xl text-sm font-semibold ${
-                    lang === l ? "bg-accent text-accent-ink" : "text-muted active:bg-line"
+                  className={`h-11 flex-1 rounded-full text-xs font-semibold uppercase tracking-[0.1em] ${
+                    lang === l ? "bg-ink text-bg" : "bg-bg text-ink active:bg-line"
                   }`}
                 >
                   {LANGS[l].short}
@@ -134,15 +127,19 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
             type="button"
             onClick={toggleBriefing}
             disabled={!speechOk}
-            className="flex h-16 items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-accent to-accent-2 text-xl font-bold text-accent-ink shadow-lg shadow-accent/30 active:opacity-90 disabled:opacity-50"
+            className="flex h-14 items-center justify-center gap-3 rounded-full bg-accent text-sm font-bold uppercase tracking-[0.2em] text-accent-ink active:opacity-90 disabled:opacity-50"
           >
-            {speaking ? "■ Stop" : "▶ Play briefing"}
+            {/* Black circle with the orange play/stop symbol */}
+            <span aria-hidden className="grid h-7 w-7 place-items-center rounded-full bg-bg text-accent">
+              {speaking ? <IconStop className="h-3 w-3" /> : <IconPlay className="h-[11px] w-[11px]" />}
+            </span>
+            {speaking ? "Stop" : "Play briefing"}
           </button>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-accent-soft">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-accent-soft">
               {aiBriefing ? `AI briefing · ${LANGS[lang].name}` : "Briefing"}
             </p>
-            <p className="mt-1 text-lg leading-snug" aria-live="polite">
+            <p className="mt-1 text-[17px] leading-normal text-ink/90" aria-live="polite">
               {briefing}
             </p>
           </div>
@@ -161,7 +158,6 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
           )}
           {!speechOk && <p className="text-sm text-bad">This browser can&apos;t speak. Read the text above.</p>}
           <RideMode briefing={briefing} lang={briefingLang} onSpeaking={setSpeaking} />
-        </div>
       </section>
 
       {/* Ready-made message for the customer, only when riders can't go up */}
@@ -191,16 +187,16 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
       )}
 
       {/* Rules */}
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">Rules</h2>
-        <span className="text-sm text-muted">Source · last seen · confidence</span>
+      <div className="flex items-baseline justify-between pt-1">
+        <SectionTitle>Rules</SectionTitle>
+        <span className="text-xs text-muted">Source · last seen · confidence</span>
       </div>
       <ul className="flex flex-col gap-3">
         {rules.map((r) => (
           <RuleCard key={r.id} rule={r} myVote={store.votes[r.id]} />
         ))}
         {!rules.length && (
-          <li className="rounded-3xl border border-dashed border-line p-4 text-muted">
+          <li className="rounded-[26px] border border-dashed border-line p-4 text-muted">
             Nothing known yet. Be the first: add a tip after your drop-off.
           </li>
         )}
@@ -223,28 +219,25 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
       {/* Sticky bottom bar. "Add a tip" is the main action: most buildings post no rules,
           so riders' voice tips are the main source. "Sign" is secondary (signs are rare). */}
       {/* z-40: stays above the map and cards while scrolling (same layer as the header) */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-        <div className="mx-auto flex max-w-md gap-3 px-4 py-3">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <div className="mx-auto flex max-w-md gap-2.5 px-4 py-3">
           <Link
             href={`/b/${building.id}/snap`}
             aria-label="Snap a sign"
-            className="flex h-16 w-24 shrink-0 flex-col items-center justify-center rounded-2xl border border-line bg-panel-2 text-sm font-semibold active:bg-line"
+            className="flex h-14 w-24 shrink-0 items-center justify-center gap-1.5 rounded-full bg-panel text-xs font-bold uppercase tracking-[0.16em] active:bg-line"
           >
-            <span className="text-2xl leading-none" aria-hidden>
-              📷
-            </span>
+            <IconCamera className="h-4 w-4" />
             Sign
           </Link>
           <Link
             href={`/b/${building.id}/tip`}
-            className="flex h-16 flex-1 items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-accent to-accent-2 px-4 text-accent-ink shadow-lg shadow-accent/30 active:opacity-90"
+            className="flex h-14 flex-1 items-center justify-center gap-2.5 rounded-full bg-accent px-4 text-accent-ink active:opacity-90"
           >
-            <span className="text-3xl leading-none" aria-hidden>
-              🎙️
-            </span>
+            <IconMic className="h-[18px] w-[18px]" strokeWidth={2.2} />
             <span className="flex flex-col items-start leading-tight">
-              <span className="text-xl font-bold">Add a tip</span>
-              <span className="text-xs font-medium opacity-85">After drop-off · 5 seconds</span>
+              <span className="text-sm font-bold uppercase tracking-[0.18em]">Add a tip</span>
+              {/* #262626 on orange: dark enough to pass contrast at this small size */}
+              <span className="text-xs font-medium text-[#262626]">After drop-off · 5 seconds</span>
             </span>
           </Link>
         </div>
@@ -256,41 +249,42 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
 // Map legend dot colours: same colours as the map pins in globals.css (.rc-pin--*)
 const LEGEND_DOT: Record<Pin["kind"], string> = {
   building: "bg-accent",
-  parking: "bg-emerald-500",
+  parking: "bg-ink",
   gate: "bg-sky-500",
-  drop: "bg-accent-2",
+  drop: "bg-green-600",
 };
 
-// Delivery-Friendly Score: number, band, progress bar, and a tap-to-open checklist
+// Delivery-Friendly Score details: band pill + "5 of 6 checks known", tap to open the checklist.
+// The number itself is in the ScoreRing next to the building name.
 function ScoreBar({ score }: { score: DeliveryScore }) {
   return (
-    <details className="group rounded-2xl bg-panel-2 px-3 py-2.5">
-      <summary className="flex cursor-pointer list-none items-center gap-3">
-        <ScoreBadge score={score} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-xs font-semibold uppercase tracking-wide text-muted">Delivery-Friendly Score</span>
-          {score.score != null ? (
-            <>
-              <span className={`block font-semibold ${TONE_TEXT[score.band!]}`}>
-                {score.score}/100 · {BAND_LABEL[score.band!]}
-              </span>
-              <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-line">
-                <span className={`block h-full rounded-full ${TONE_BG[score.band!]}`} style={{ width: `${score.score}%` }} />
-              </span>
-            </>
-          ) : (
-            <span className="block text-sm text-muted">Not enough rider reports yet</span>
-          )}
+    <details className="group">
+      {/* One row, never wraps: the grey text shrinks onto two lines instead, so the chevron stays on the right */}
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2">
+        {score.band ? (
+          <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-bg px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em]">
+            <ToneDot tone={score.band} />
+            <span className={TONE_TEXT[score.band]}>{BAND_LABEL[score.band]}</span>
+          </span>
+        ) : (
+          <span className="shrink-0 rounded-full bg-bg px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-muted">No score yet</span>
+        )}
+        <span className="min-w-0 flex-1 text-sm leading-tight text-muted">
+          {score.score != null ? `${score.known} of ${score.total} checks known` : "Not enough rider reports yet"}
         </span>
-        <span aria-hidden className="text-muted transition-transform group-open:rotate-180">
-          ⌄
-        </span>
+        <IconChevronDown className="h-5 w-5 text-muted transition-transform group-open:rotate-180" />
       </summary>
       {/* Our delivery checklist (lib/score.ts) */}
-      <ul className="mt-3 flex flex-col gap-1.5 border-t border-line pt-3 text-sm">
+      <ul className="mt-2 flex flex-col gap-2 rounded-[20px] bg-bg p-3.5 text-sm">
+        <li className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Delivery-Friendly Score</li>
+        {score.score != null && (
+          <li className="h-1.5 overflow-hidden rounded-full bg-line">
+            <span className={`block h-full rounded-full ${TONE_BG[score.band!]}`} style={{ width: `${score.score}%` }} />
+          </li>
+        )}
         {score.items.map((i) => (
           <li key={i.key} className="flex items-center gap-2">
-            {i.tone ? <ToneDot tone={i.tone} /> : <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-muted" />}
+            {i.tone ? <ToneDot tone={i.tone} /> : <span aria-hidden className="h-2 w-2 rounded-full border border-muted" />}
             <span className={i.tone ? "" : "text-muted"}>{i.label}</span>
             {!i.tone && <span className="ml-auto text-xs text-muted">no report</span>}
           </li>
@@ -299,8 +293,8 @@ function ScoreBar({ score }: { score: DeliveryScore }) {
           Based on rider reports · {score.known} of {score.total} checks known
         </li>
         <li>
-          <Link href="/scores" className="text-sm font-semibold text-accent-soft">
-            See all buildings ranked →
+          <Link href="/scores" className="flex h-11 items-center gap-1 text-xs font-semibold uppercase tracking-[0.14em] text-accent-soft">
+            See all buildings ranked <IconArrow className="h-4 w-4" />
           </Link>
         </li>
       </ul>
@@ -313,13 +307,15 @@ const CONF_TEXT = { high: "High confidence", medium: "Medium confidence", low: "
 // One rule: icon + field name, the rule text in its tone colour, what it was before, source/date/confidence, votes
 function RuleCard({ rule: r, myVote }: { rule: CurrentRule; myVote?: 1 | -1 }) {
   const tone = r.value.tone ?? "warn";
+  const Icon = FIELD_ICON[r.field];
   return (
-    <li className={`rounded-3xl border border-l-4 border-line bg-panel p-4 ${TONE_BORDER[tone]}`}>
-      <div className="flex items-center gap-2">
-        <span aria-hidden className="grid h-8 w-8 place-items-center rounded-xl bg-panel-2 text-base">
-          {FIELD_ICON[r.field]}
+    <li className="rounded-[26px] bg-panel p-4">
+      <div className="flex items-center gap-2.5">
+        {/* Round black tile; the icon takes the rule's tone colour (green / amber / red) */}
+        <span aria-hidden className={`grid h-9 w-9 place-items-center rounded-full bg-bg ${TONE_TEXT[tone]}`}>
+          <Icon className="h-[18px] w-[18px]" />
         </span>
-        <span className="text-sm font-semibold uppercase tracking-wide text-muted">{FIELD_LABEL[r.field]}</span>
+        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">{FIELD_LABEL[r.field]}</span>
         {r.status === "disputed" && (
           <span className="rounded-full bg-bad/15 px-2 py-0.5 text-xs font-medium text-bad">Disputed</span>
         )}
@@ -327,7 +323,7 @@ function RuleCard({ rule: r, myVote }: { rule: CurrentRule; myVote?: 1 | -1 }) {
           <span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs font-medium text-accent-soft">Changed</span>
         )}
       </div>
-      <p className={`mt-2 text-lg font-medium leading-snug ${TONE_TEXT[tone]}`}>
+      <p className="mt-2.5 text-[17px] font-medium leading-snug">
         {r.value.text}
         {r.value.time_condition && <span className="text-muted"> ({r.value.time_condition})</span>}
       </p>
@@ -357,9 +353,11 @@ function VoteButton({ active, onClick, label, bad }: { active: boolean; onClick:
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`h-11 flex-1 rounded-xl border px-3 text-sm font-semibold ${active ? on : "border-line bg-panel-2 text-muted"}`}
+      className={`flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 text-sm font-semibold ${
+        active ? on : "border-transparent bg-bg text-muted"
+      }`}
     >
-      {bad ? "👎" : "👍"} {label}
+      {bad ? <IconX className="h-4 w-4" /> : <IconCheck className="h-4 w-4" />} {label}
     </button>
   );
 }

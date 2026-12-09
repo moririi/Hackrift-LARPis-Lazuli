@@ -62,12 +62,12 @@ export function ConfirmClaims({
 
   return (
     <div className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">Check what the AI found</h2>
+      <h2 className="text-sm font-semibold uppercase tracking-[0.2em]">Check what the AI found</h2>
       <ul className="flex flex-col gap-3">
         {items.map((item, idx) => (
           <li
             key={idx}
-            className={`rounded-2xl border bg-panel p-3 ${item.keep ? "border-accent/60" : "border-line opacity-60"}`}
+            className={`rounded-[22px] border bg-panel p-3.5 ${item.keep ? "border-accent/60" : "border-transparent opacity-60"}`}
           >
             <label className="flex items-center gap-3">
               <input
@@ -78,7 +78,7 @@ export function ConfirmClaims({
                 }
                 className="h-6 w-6 accent-[var(--color-accent)]"
               />
-              <span className="text-sm font-semibold uppercase tracking-wide text-muted">
+              <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">
                 {FIELD_LABEL[item.field]}
               </span>
               <span className={`ml-auto text-sm ${item.confidence < 0.5 ? "text-bad" : "text-muted"}`}>
@@ -92,7 +92,7 @@ export function ConfirmClaims({
               onChange={(e) =>
                 setItems((xs) => xs.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x)))
               }
-              className="mt-2 w-full resize-none rounded-lg border border-line bg-panel-2 px-3 py-2 text-base leading-snug focus:border-accent focus:outline-none"
+              className="mt-2 w-full resize-none rounded-2xl border border-transparent bg-bg px-3 py-2 text-base leading-snug focus:border-accent focus:outline-none"
             />
             {item.time_condition && <p className="mt-1 text-sm text-muted">When: {item.time_condition}</p>}
             {item.evidence_text && (
@@ -107,7 +107,7 @@ export function ConfirmClaims({
         type="button"
         onClick={save}
         disabled={!kept.length || saving}
-        className="h-14 rounded-xl bg-accent text-lg font-bold text-accent-ink disabled:opacity-40"
+        className="h-14 rounded-full bg-accent text-sm font-bold uppercase tracking-[0.18em] text-accent-ink disabled:opacity-40"
       >
         {saving ? "Saving…" : `Save ${kept.length} rule${kept.length === 1 ? "" : "s"}`}
       </button>
