@@ -3,27 +3,40 @@
 import { useEffect, useRef, useState } from "react";
 import { speak } from "@/lib/speech";
 import type { Lang } from "@/lib/lang";
+import type { LatLng } from "@/lib/types";
+import { distanceM, formatDistance } from "@/lib/geo";
 import { IconScooter } from "./icons";
 
-// Speed-aware briefing: while riding, only a chime. The briefing plays once you slow down.
-// Real GPS speed when available, plus a demo button to fake "slowing down" on stage.
+// Speed-aware briefing (building page, /b/[id]): silent while riding, the briefing plays once you
+// slow down NEAR the building. Without the distance check, the first red light on the way would
+// trigger it kilometres away. Real GPS speed when available, plus a demo button for the stage.
 
 const SLOW_KMH = 10;
 const MOVING_KMH = 15;
+/** The briefing only plays within this distance of the building or its rider parking / gate. */
+const NEAR_M = 300;
+
+/** Distance to the closest target, or null when the building has no known location. */
+function nearestM(pos: LatLng, targets: LatLng[]) {
+  return targets.length ? Math.min(...targets.map((t) => distanceM(pos, t))) : null;
+}
 
 type WakeLock = { release: () => Promise<void> };
 
 export function RideMode({
   briefing,
   lang = "en",
+  targets,
   onSpeaking,
 }: {
   briefing: string;
   lang?: Lang; // language the briefing text is written in, so the matching voice reads it
+  targets: LatLng[]; // the building and its rider parking / gate: "near" means near one of these
   onSpeaking: (v: boolean) => void;
 }) {
   const [on, setOn] = useState(false);
   const [kmh, setKmh] = useState<number | null>(null);
+  const [awayM, setAwayM] = useState<number | null>(null); // distance to the building, from GPS
   const [played, setPlayed] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
 
@@ -34,10 +47,12 @@ export function RideMode({
   const briefingRef = useRef(briefing);
   const onSpeakingRef = useRef(onSpeaking);
   const langRef = useRef(lang);
+  const targetsRef = useRef(targets);
 
   useEffect(() => {
     briefingRef.current = briefing;
     langRef.current = lang;
+    targetsRef.current = targets;
     onSpeakingRef.current = onSpeaking;
   });
 
@@ -62,21 +77,26 @@ export function RideMode({
     setOn(true);
     setPlayed(false);
     setKmh(null);
+    setAwayM(null);
     setGpsError(null);
     playedRef.current = false;
     sawMoving.current = false;
     // Speaking inside the tap also "unlocks" speech on iPhones, so the briefing can play later from GPS
-    speak("Ride mode on. Briefing plays when you slow down.");
+    speak("Ride mode on. Briefing plays when you slow down near the building.");
     await requestWakeLock();
     if (!("geolocation" in navigator)) return setGpsError("No GPS on this device. Use the demo button.");
     watchId.current = navigator.geolocation.watchPosition(
       (pos) => {
+        const away = nearestM({ lat: pos.coords.latitude, lng: pos.coords.longitude }, targetsRef.current);
+        setAwayM(away);
         const s = pos.coords.speed;
         if (s == null || Number.isNaN(s)) return;
         const v = s * 3.6;
         setKmh(v);
         if (v >= MOVING_KMH) sawMoving.current = true;
-        if (v <= SLOW_KMH && sawMoving.current) play();
+        // Slowing down only counts close to the building (or anywhere, if we don't know where it is)
+        const near = away == null || away <= NEAR_M;
+        if (v <= SLOW_KMH && sawMoving.current && near) play();
       },
       (err) =>
         setGpsError(err.code === err.PERMISSION_DENIED ? "Location blocked. Use the demo button." : "GPS unavailable"),
@@ -91,6 +111,7 @@ export function RideMode({
     wake.current = null;
     setOn(false);
     setKmh(null);
+    setAwayM(null);
   }
 
   useEffect(() => {
@@ -131,14 +152,14 @@ export function RideMode({
           <span className="relative inline-flex h-3 w-3 rounded-full bg-accent" />
         </span>
         <span className="font-semibold leading-tight">
-          {played ? "Briefing played" : "Riding: briefing plays when you slow down"}
+          {played ? "Briefing played" : "Riding: briefing plays when you slow down near the building"}
         </span>
       </div>
       {/* One status at a time: the GPS problem if there is one, else the speed, else waiting.
           Hidden once the briefing has played: there's nothing left to wait for. */}
       {!played && (
         <p className={`mt-1 text-sm ${gpsError ? "text-warn" : "text-muted"}`}>
-          {gpsError ?? (kmh != null ? `${Math.round(kmh)} km/h` : "Waiting for GPS speed…")}
+          {gpsError ?? rideStatus(kmh, awayM)}
         </p>
       )}
       {demo && !played && (
@@ -160,4 +181,12 @@ export function RideMode({
       </button>
     </div>
   );
+}
+
+/** The grey line under "Riding…": speed and how far the building is, e.g. "32 km/h · 1.2 km away". */
+function rideStatus(kmh: number | null, awayM: number | null) {
+  const parts: string[] = [];
+  if (kmh != null) parts.push(`${Math.round(kmh)} km/h`);
+  if (awayM != null) parts.push(awayM <= NEAR_M ? "near the building" : `${formatDistance(awayM)} away`);
+  return parts.length ? parts.join(" · ") : "Waiting for GPS…";
 }

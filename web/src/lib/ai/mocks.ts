@@ -10,11 +10,12 @@ export const MOCK_SIGN: SignExtraction = {
     {
       field: "parking",
       value: "Riders park at the motorcycle lots beside Gate 2",
+      tone: "good",
       confidence: 0.93,
       evidence_text: "DELIVERY RIDERS: PLEASE PARK AT M/CYCLE LOTS NEAR GATE 2",
     },
-    { field: "ride_in", value: "No riding into the compound", confidence: 0.88, evidence_text: "NO RIDING WITHIN ESTATE" },
-    { field: "lift_lobby", value: "Lobby B serves units 11-20", confidence: 0.41, evidence_text: "LOBBY B: #xx-11 TO #xx-2?" },
+    { field: "ride_in", value: "No riding into the compound", tone: "bad", confidence: 0.88, evidence_text: "NO RIDING WITHIN ESTATE" },
+    { field: "lift_lobby", value: "Lobby B serves units 11-20", tone: "warn", confidence: 0.41, evidence_text: "LOBBY B: #xx-11 TO #xx-2?" },
   ],
   unreadable_parts: ["last digit of the Lobby B unit range"],
   overall_confidence: 0.8,
@@ -36,7 +37,7 @@ export function mockTip(text: string): TipClaims {
     return {
       transcript: "Guard say cannot leave at guardhouse, must go up",
       language: "en",
-      claims: [{ field: "guardhouse_accepts", value: "Guardhouse won't hold orders. Deliver to the door", confidence: 0.85 }],
+      claims: [{ field: "guardhouse_accepts", value: "Guardhouse won't hold orders. Deliver to the door", tone: "bad", confidence: 0.85 }],
       mock: true,
     };
   }

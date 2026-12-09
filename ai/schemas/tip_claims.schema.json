@@ -11,7 +11,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["field", "value", "confidence"],
+        "required": ["field", "value", "tone", "confidence"],
         "additionalProperties": false,
         "properties": {
           "field": {
@@ -20,6 +20,7 @@
                      "lift_access", "lift_lobby", "gate", "grace_period", "lockers", "note"]
           },
           "value": { "type": "string", "description": "Short plain-English rule" },
+          "tone": { "type": "string", "enum": ["good", "warn", "bad"], "description": "good = makes the delivery easier, warn = a hassle or a condition, bad = a blocker for riders" },
           "time_condition": { "type": ["string", "null"], "description": "e.g. 'after 10pm', 'weekends only'" },
           "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
         }

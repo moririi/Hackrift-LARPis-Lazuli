@@ -15,5 +15,6 @@ Rules:
 - If text is blurry, cut off or ambiguous, lower `confidence` and list it in `unreadable_parts`.
 - Keep `value` short and plain, e.g. "Riders park at motorcycle lots, level 1 MSCP".
 - Unit ranges: write them as "units 101-110".
+- For every rule, set `tone`: "good" if it makes the delivery easier (free parking, riders may ride in, guardhouse holds orders, no need to register), "warn" if it is a hassle or a condition (register first, only after 10pm, long walk), "bad" if it blocks riders (no riding in, guardhouse won't hold food, riders can't use the lifts). Words like "no charge" or "no problem" are good news, not a blocker.
 - Ignore faces, car plates and anything not about access rules.
 - If the photo is not a sign, return `sign_type: "other"` with an empty `fields` array.

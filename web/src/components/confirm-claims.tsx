@@ -4,23 +4,46 @@ import { useState } from "react";
 import type { Claim, Field, SourceTier, SourceType, Tone } from "@/lib/types";
 import { FIELD_LABEL } from "@/lib/trust";
 import { addClaims } from "@/lib/local-store";
+import { TONE_BG } from "./ui";
 
 export type Proposed = {
   field: Field;
   value: string;
+  /** how the rule feels to a rider, from the AI. Missing: guessed from the words (guessTone below). */
+  tone?: Tone;
   confidence: number;
+  /** the sign's exact words, or what the rider said: saved with the rule as its evidence */
   evidence_text?: string;
   time_condition?: string | null;
 };
 
-/** Rough colour for a rule until the AI returns a tone itself. */
+// Phrases with "no" / "not" that are good news for a rider ("no charge", "no need to register").
+// They are taken out before looking for blocker words, so they don't turn a rule red.
+const GOOD_NEGATIONS =
+  /\b(no (need|charge|problems?|issues?|fees?|cost)|not (needed|required|a problem)|don'?t need( to)?|free of charge)\b/gi;
+const BLOCKER_WORDS = /\b(no|not|cannot|can't|won't|don't|never|prohibited|only residents)\b/i;
+const GOOD_WORDS = /\b(free|allowed|can|holds|accepts?|lockers?|ride in)\b/i;
+
+/**
+ * Fallback colour for a rule when the AI didn't give one (mock mode, or an older AI answer).
+ * The AI's own tone is preferred: it understands the sentence, this only looks at words.
+ */
 export function guessTone(text: string): Tone {
-  if (/\b(no|not|cannot|can't|won't|don't|never|prohibited|only residents)\b/i.test(text)) return "bad";
-  if (/\b(free|allowed|can|holds|accepts?|lockers?|ride in)\b/i.test(text)) return "good";
+  const rest = text.replace(GOOD_NEGATIONS, " ");
+  if (BLOCKER_WORDS.test(rest)) return "bad";
+  if (GOOD_WORDS.test(rest) || rest !== text) return "good";
   return "warn";
 }
 
+// The three choices under each proposed rule. "Blocker" etc. match the colours used on the building page.
+const TONE_CHOICES: { tone: Tone; label: string }[] = [
+  { tone: "good", label: "Easy" },
+  { tone: "warn", label: "Hassle" },
+  { tone: "bad", label: "Blocker" },
+];
+
 // The rider checks what the AI read before anything is saved: the AI proposes, the rider confirms.
+// Used on the tip page (/b/[id]/tip) and the snap-a-sign page (/b/[id]/snap).
 export function ConfirmClaims({
   buildingId,
   proposed,
@@ -34,9 +57,13 @@ export function ConfirmClaims({
   sourceRef?: string;
   onSaved: (count: number) => void;
 }) {
-  const [items, setItems] = useState(() => proposed.map((p) => ({ ...p, keep: p.confidence >= 0.5 })));
+  // Each proposed rule starts with the AI's tone (or our guess); the rider can change it below
+  const [items, setItems] = useState(() =>
+    proposed.map((p) => ({ ...p, tone: p.tone ?? guessTone(p.value), keep: p.confidence >= 0.5 })),
+  );
   const kept = items.filter((i) => i.keep && i.value.trim());
   const [saving, setSaving] = useState(false);
+  const isSign = source.type === "sign_photo";
 
   function save() {
     if (saving) return; // a double tap must not add every rule twice
@@ -45,7 +72,13 @@ export function ConfirmClaims({
       id: crypto.randomUUID(),
       building_id: buildingId,
       field: i.field,
-      value: { text: i.value.trim(), tone: guessTone(i.value), time_condition: i.time_condition ?? null },
+      value: {
+        text: i.value.trim(),
+        tone: i.tone, // what the rider confirmed (starts as the AI's tone)
+        time_condition: i.time_condition ?? null,
+        // Kept so other riders can see why the rule exists: the sign's words, or what the rider said
+        evidence: i.evidence_text?.trim().slice(0, 300) || null,
+      },
       source_tier: source.tier,
       source_type: source.type,
       source_ref: sourceRef ?? null,
@@ -94,8 +127,30 @@ export function ConfirmClaims({
               }
               className="mt-2 w-full resize-none rounded-2xl border border-transparent bg-bg px-3 py-2 text-base leading-snug focus:border-accent focus:outline-none"
             />
+            {/* How this rule is for riders: sets its colour, the verdict line and the building's score */}
+            <div
+              role="group"
+              aria-label={`How the ${FIELD_LABEL[item.field]} rule is for riders`}
+              className="mt-2 flex gap-1.5"
+            >
+              {TONE_CHOICES.map((c) => (
+                <button
+                  key={c.tone}
+                  type="button"
+                  aria-pressed={item.tone === c.tone}
+                  onClick={() => setItems((xs) => xs.map((x, i) => (i === idx ? { ...x, tone: c.tone } : x)))}
+                  className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-xs font-semibold uppercase tracking-[0.12em] ${
+                    item.tone === c.tone ? "bg-ink text-bg" : "bg-bg text-muted"
+                  }`}
+                >
+                  <span aria-hidden className={`h-2 w-2 rounded-full ${TONE_BG[c.tone]}`} />
+                  {c.label}
+                </button>
+              ))}
+            </div>
             {item.time_condition && <p className="mt-1 text-sm text-muted">When: {item.time_condition}</p>}
-            {item.evidence_text && (
+            {/* Tips show what was heard once, above this list, so only signs repeat their words per rule */}
+            {isSign && item.evidence_text && (
               <p className="mt-1 text-sm text-muted">
                 Sign says: <q className="italic">{item.evidence_text}</q>
               </p>

@@ -15,6 +15,7 @@ Rules:
 - Understand Singlish and code-switching. "Guard say cannot leave at guardhouse, must go up" means guardhouse_accepts = "No, deliver to the door".
 - One claim per distinct rule. Keep `value` short and in plain English.
 - Capture time conditions ("after 10pm", "weekends").
+- For every rule, set `tone`: "good" if it makes the delivery easier (free parking, riders may ride in, guardhouse holds orders, no need to register), "warn" if it is a hassle or a condition (register first, only after 10pm, long walk), "bad" if it blocks riders (no riding in, guardhouse won't hold food, riders can't use the lifts). Words like "no charge" or "no problem" are good news, not a blocker.
 - If the tip is only a complaint with no usable rule, set `not_a_rule: true` and return no claims.
 - Never invent details the rider did not say. Lower `confidence` if the tip is vague or the audio is unclear.
 

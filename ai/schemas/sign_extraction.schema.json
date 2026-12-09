@@ -15,7 +15,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["field", "value", "confidence", "evidence_text"],
+        "required": ["field", "value", "tone", "confidence", "evidence_text"],
         "additionalProperties": false,
         "properties": {
           "field": {
@@ -24,6 +24,7 @@
                      "lift_access", "lift_lobby", "gate", "grace_period", "lockers", "note"]
           },
           "value": { "type": "string", "description": "Short plain-English rule, e.g. 'Lobby B serves units 111-120'" },
+          "tone": { "type": "string", "enum": ["good", "warn", "bad"], "description": "good = makes the delivery easier, warn = a hassle or a condition, bad = a blocker for riders" },
           "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
           "evidence_text": { "type": "string", "description": "The exact words read from the sign that support this field" }
         }

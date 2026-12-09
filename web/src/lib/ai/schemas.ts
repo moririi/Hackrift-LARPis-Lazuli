@@ -1,4 +1,4 @@
-import type { Field, SignExtraction, TipClaims } from "../types";
+import type { Field, SignExtraction, TipClaims, Tone } from "../types";
 
 // Output shapes for Gemini, from ai/schemas/*.json, using only JSON Schema features
 // Gemini's responseJsonSchema supports (no $schema, nullable written as anyOf).
@@ -18,6 +18,14 @@ export const FIELDS: Field[] = [
 ];
 
 const confidence = { type: "number", minimum: 0, maximum: 1 };
+// How a rule feels to a rider. Drives the rule colour, the verdict line and the Delivery-Friendly Score,
+// so the AI decides it (it understands "no charge" or "no problem"), and the rider can still change it.
+const TONES: Tone[] = ["good", "warn", "bad"];
+const tone = {
+  type: "string",
+  enum: TONES,
+  description: "good = makes the delivery easier, warn = a hassle or a condition, bad = a blocker for riders",
+};
 const nullableString = { anyOf: [{ type: "string" }, { type: "null" }] };
 
 export const SIGN_SCHEMA = {
@@ -36,9 +44,10 @@ export const SIGN_SCHEMA = {
           field: { type: "string", enum: FIELDS },
           value: { type: "string", description: "Short plain-English rule, e.g. 'Lobby B serves units 111-120'" },
           confidence,
+          tone,
           evidence_text: { type: "string", description: "The exact words read from the sign" },
         },
-        required: ["field", "value", "confidence", "evidence_text"],
+        required: ["field", "value", "tone", "confidence", "evidence_text"],
       },
     },
     unreadable_parts: { type: "array", items: { type: "string" } },
@@ -59,10 +68,11 @@ export const TIP_SCHEMA = {
         properties: {
           field: { type: "string", enum: FIELDS },
           value: { type: "string", description: "Short plain-English rule" },
+          tone,
           time_condition: nullableString,
           confidence,
         },
-        required: ["field", "value", "confidence"],
+        required: ["field", "value", "tone", "confidence"],
       },
     },
     not_a_rule: { type: "boolean" },
@@ -81,6 +91,8 @@ export const BRIEFING_SCHEMA = {
 const clamp = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.5);
 const str = (s: unknown) => (typeof s === "string" ? s.trim() : "");
 const isField = (f: unknown): f is Field => FIELDS.includes(f as Field);
+// A missing or unknown tone is left out, so the app falls back to its own guess (confirm-claims.tsx)
+const toneOf = (t: unknown): Tone | undefined => (TONES.includes(t as Tone) ? (t as Tone) : undefined);
 const arr = (a: unknown): Record<string, unknown>[] => (Array.isArray(a) ? a.filter((x) => x && typeof x === "object") : []);
 
 export function cleanSign(raw: Record<string, unknown>): SignExtraction {
@@ -93,6 +105,7 @@ export function cleanSign(raw: Record<string, unknown>): SignExtraction {
       .map((f) => ({
         field: f.field as Field,
         value: str(f.value),
+        tone: toneOf(f.tone),
         confidence: clamp(f.confidence),
         evidence_text: str(f.evidence_text),
       })),
@@ -107,6 +120,7 @@ export function cleanTip(raw: Record<string, unknown>): TipClaims {
     .map((c) => ({
       field: c.field as Field,
       value: str(c.value),
+      tone: toneOf(c.tone),
       time_condition: str(c.time_condition) || null,
       confidence: clamp(c.confidence),
     }));

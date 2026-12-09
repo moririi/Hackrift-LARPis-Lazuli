@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import type { BuildingWithClaims } from "@/lib/types";
+import type { BuildingWithClaims, LatLng } from "@/lib/types";
 import { currentRules, FIELD_LABEL, shortDate, type CurrentRule } from "@/lib/trust";
 import { templateBriefing, verdict } from "@/lib/briefing";
 import { BAND_LABEL, deliveryScore, type DeliveryScore } from "@/lib/score";
@@ -42,6 +42,11 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
   );
   const score = useMemo(() => deliveryScore(rules), [rules]);
   const pins = useMemo(() => mapPins(building, rules), [building, rules]);
+  // Where ride mode counts as "arrived": the building and any rule with a spot (rider parking, gate...)
+  const rideTargets = useMemo(
+    () => [building.location, ...rules.map((r) => r.value.location)].filter((p): p is LatLng => !!p),
+    [building.location, rules],
+  );
   const message = useMemo(() => customerMessage(building.name, rules), [building.name, rules]);
   const v = verdict(rules);
   const template = templateBriefing(building.name, rules);
@@ -157,7 +162,7 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
             </p>
           )}
           {!speechOk && <p className="text-sm text-bad">This browser can&apos;t speak. Read the text above.</p>}
-          <RideMode briefing={briefing} lang={briefingLang} onSpeaking={setSpeaking} />
+          <RideMode briefing={briefing} lang={briefingLang} targets={rideTargets} onSpeaking={setSpeaking} />
       </section>
 
       {/* Ready-made message for the customer, only when riders can't go up */}
@@ -330,6 +335,13 @@ function RuleCard({ rule: r, myVote }: { rule: CurrentRule; myVote?: 1 | -1 }) {
       {r.changedFrom && (
         <p className="mt-1 text-sm text-muted line-through decoration-muted/50">
           Before {shortDate(r.changedFrom.observed_at)}: {r.changedFrom.value.text}
+        </p>
+      )}
+      {/* The evidence behind the rule, saved when it was added: the sign's words or the rider's own words */}
+      {r.value.evidence && (
+        <p className="mt-1.5 line-clamp-2 text-sm text-muted">
+          {r.source_type === "sign_photo" ? "Sign says" : "Rider said"}:{" "}
+          <q className="italic text-ink/80">{r.value.evidence}</q>
         </p>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">

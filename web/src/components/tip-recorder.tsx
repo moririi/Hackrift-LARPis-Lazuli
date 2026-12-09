@@ -195,7 +195,8 @@ export function TipRecorder({ building }: { building: { id: string; name: string
             <>
               <ConfirmClaims
                 buildingId={building.id}
-                proposed={result.claims}
+                // What the rider said goes with every rule from this tip, saved as its evidence
+                proposed={result.claims.map((c) => ({ ...c, evidence_text: result.transcript }))}
                 source={{ tier: 3, type: "rider_tip" }}
                 onSaved={() => router.push(`/b/${building.id}`)}
               />

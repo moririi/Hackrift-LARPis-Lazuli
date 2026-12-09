@@ -6,7 +6,8 @@ import type { MotoLot } from "@/lib/moto-lots";
 import { formatDistance, googleMapsUrl, wazeUrl } from "@/lib/geo";
 import { IconScooter } from "./icons";
 
-// Building page: nearest HDB carparks with free motorcycle lots right now (live from data.gov.sg).
+// Building page: nearest HDB carparks with empty motorcycle lots right now (live from data.gov.sg).
+// Wording: "open" / "with space", never "free": riders would read "free" as "no charge", and HDB parking is paid.
 // Useful when a building has no rider parking, or its lots are full.
 
 type State = { status: "loading" } | { status: "error"; message: string } | { status: "ok"; lots: MotoLot[] };
@@ -44,7 +45,7 @@ export function MotoLots({ at }: { at: LatLng }) {
       <div className="flex items-baseline justify-between gap-2">
         <h2 id="moto-h" className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.2em]">
           <IconScooter className="h-[18px] w-[18px] text-accent" />
-          Free moto lots nearby
+          Moto lots with space
         </h2>
         <span className="shrink-0 text-xs text-muted">HDB · live</span>
       </div>
@@ -52,7 +53,7 @@ export function MotoLots({ at }: { at: LatLng }) {
       {state.status === "loading" && <p className="animate-pulse text-sm text-muted">Checking HDB carparks…</p>}
       {state.status === "error" && <p className="text-sm text-warn">{state.message}</p>}
       {state.status === "ok" && !state.lots.length && (
-        <p className="text-sm text-muted">No HDB carpark with free motorcycle lots within 1.5 km.</p>
+        <p className="text-sm text-muted">No HDB carpark with open motorcycle lots within 1.5 km.</p>
       )}
 
       {state.status === "ok" && state.lots.length > 0 && (
@@ -60,14 +61,14 @@ export function MotoLots({ at }: { at: LatLng }) {
           {state.lots.map((lot) => (
             <li key={lot.no} className="rounded-[20px] bg-bg p-3">
               <div className="flex items-start gap-3">
-                {/* Free lots, big: the number riders care about */}
+                {/* Open lots, big: the number riders care about */}
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-good/15 font-display text-2xl font-semibold text-good">
                   {lot.free}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold leading-tight">{tidy(lot.address)}</p>
                   <p className="text-sm text-muted">
-                    {lot.free} of {lot.total} free · {formatDistance(lot.distance)} away · updated {hhmm(lot.updated)}
+                    {lot.free} of {lot.total} open · {formatDistance(lot.distance)} away · updated {hhmm(lot.updated)}
                   </p>
                 </div>
               </div>

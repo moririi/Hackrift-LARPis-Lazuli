@@ -23,7 +23,8 @@ export function customerMessage(buildingName: string, rules: CurrentRule[]): Cus
     return {
       kind: "left_at_guardhouse",
       reason: "Guardhouse holds orders",
-      text: `Hi! I'm at ${buildingName}. I'm leaving your order at the guardhouse, please collect it there. Thank you!`,
+      // Asks first: leaving food at the guardhouse is the customer's call, not the rider's
+      text: `Hi! I'm at ${buildingName} with your order. Is it OK if I leave it at the guardhouse for you to collect? Thank you!`,
     };
   }
 
@@ -36,7 +37,7 @@ export function customerMessage(buildingName: string, rules: CurrentRule[]): Cus
     return {
       kind: "come_down",
       reason: lifts?.value.tone === "bad" ? "Riders can't use the lifts" : "Drop-off is at the guardhouse / lobby",
-      text: `Hi! I'm at the ${buildingName} guardhouse with your order. Riders aren't allowed up, please come down to collect it. Thank you!`,
+      text: `Hi! I'm at the ${buildingName} guardhouse with your order. Riders aren't allowed up here. Could you come down to collect it? Thank you!`,
     };
   }
   return null;
