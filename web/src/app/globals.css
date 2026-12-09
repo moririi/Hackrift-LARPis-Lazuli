@@ -1,22 +1,33 @@
 @import "tailwindcss";
 
-/* Rider Copilot: dark, high contrast, road-sign amber. Built for a phone on a handlebar mount. */
+/* ---------------------------------------------------------------
+   Theme tokens
+   Used on: every page (/, /b/[id], /b/[id]/snap, /b/[id]/tip)
+   Rider Copilot: dark, high contrast, violet accent. Built for a phone on a handlebar mount.
+   Tailwind turns each --color-* into classes, e.g. --color-accent -> bg-accent / text-accent.
+   --------------------------------------------------------------- */
 @theme inline {
-  --color-bg: #0b0d10;
-  --color-panel: #151920;
-  --color-panel-2: #1d232c;
-  --color-line: #2a313c;
-  --color-ink: #f3f5f7;
-  --color-muted: #9aa4b2;
-  --color-accent: #ffb020;
-  --color-accent-ink: #1a1200;
-  --color-good: #34d399;
-  --color-warn: #fbbf24;
-  --color-bad: #f87171;
+  --color-bg: #0c0a14;          /* page background: near-black with a violet tint */
+  --color-panel: #17141f;       /* cards */
+  --color-panel-2: #211d2e;     /* raised parts inside cards, secondary buttons */
+  --color-line: #2f2a42;        /* borders and dividers */
+  --color-ink: #f4f2fb;         /* main text */
+  --color-muted: #a7a2bd;       /* secondary text */
+  --color-accent: #8b5cf6;      /* violet: main buttons, highlights */
+  --color-accent-soft: #c4b5fd; /* lighter violet: small accent text on dark backgrounds */
+  --color-accent-ink: #ffffff;  /* text on violet buttons */
+  --color-accent-2: #d946ef;    /* fuchsia: second colour, only in gradients */
+  --color-good: #34d399;        /* good news for riders (green) */
+  --color-warn: #fb923c;        /* a hassle (orange, not yellow) */
+  --color-bad: #f87171;         /* a blocker (red) */
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
+/* ---------------------------------------------------------------
+   Page basics
+   Used on: every page
+   --------------------------------------------------------------- */
 html {
   color-scheme: dark;
 }
@@ -31,4 +42,54 @@ body {
 :focus-visible {
   outline: 3px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------
+   Horizontal chip row without a visible scrollbar
+   Used on: home page (/) filter chips
+   --------------------------------------------------------------- */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------------------------------------------------------------
+   Mini map pins and map frame (Leaflet)
+   Used on: building page (/b/[id]) mini map
+   --------------------------------------------------------------- */
+
+/* Dark background while map tiles load, so the card never flashes white */
+.rc-map.leaflet-container {
+  background: var(--color-panel-2);
+  font-family: var(--font-sans);
+}
+
+/* Round pin with a letter or emoji inside. Colour comes from the modifier classes below. */
+.rc-pin {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  border: 2px solid #fff;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
+}
+.rc-pin--building { background: var(--color-accent); }  /* the building itself */
+.rc-pin--parking  { background: #10b981; }              /* where riders park */
+.rc-pin--gate     { background: #0ea5e9; }              /* which gate to use */
+.rc-pin--drop     { background: var(--color-accent-2); }/* drop-off point */
+
+/* Map attribution (OneMap licence requires it): smaller and dark to match the theme */
+.rc-map .leaflet-control-attribution {
+  background: rgb(12 10 20 / 0.75);
+  color: var(--color-muted);
+  font-size: 10px;
+}
+.rc-map .leaflet-control-attribution a {
+  color: var(--color-accent-soft);
 }

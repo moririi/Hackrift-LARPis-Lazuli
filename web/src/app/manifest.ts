@@ -8,8 +8,11 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Building rules for delivery riders",
     start_url: "/",
     display: "standalone",
-    background_color: "#0b0d10",
-    theme_color: "#0b0d10",
-    icons: [{ src: "/favicon.ico", sizes: "any", type: "image/x-icon" }],
+    background_color: "#0c0a14",
+    theme_color: "#0c0a14",
+    icons: [
+      { src: "/icon.svg", sizes: "any", type: "image/svg+xml" }, // violet door logo (src/app/icon.svg)
+      { src: "/favicon.ico", sizes: "any", type: "image/x-icon" },
+    ],
   };
 }

@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b0d10",
+  themeColor: "#0c0a14",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -34,8 +34,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="sticky top-0 z-10 border-b border-line bg-bg/90 backdrop-blur">
           <div className="mx-auto flex max-w-md items-center gap-2 px-4 py-3">
             <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
-              <span aria-hidden className="grid h-7 w-7 place-items-center rounded-md bg-accent text-accent-ink">
-                ▲
+              {/* Logo: a door with a location pin, on a violet-to-fuchsia tile */}
+              <span
+                aria-hidden
+                className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-accent to-accent-2 text-white shadow-lg shadow-accent/30"
+              >
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17" />
+                  <path d="M3 21h18" />
+                  <circle cx="13" cy="12.5" r="1" fill="currentColor" />
+                </svg>
               </span>
               Rider Copilot
             </Link>
