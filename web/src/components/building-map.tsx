@@ -12,6 +12,9 @@ import type { CurrentRule } from "@/lib/trust";
 export type Pin = { at: LatLng; kind: "building" | "parking" | "gate" | "drop"; text: string; label: string };
 
 // Which rule fields get a pin, and how each pin looks (classes in globals.css)
+const BUILDING_PIN_SVG =
+  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+
 const RULE_PINS: { field: Field; kind: Pin["kind"]; text: string; label: string }[] = [
   { field: "parking", kind: "parking", text: "P", label: "Rider parking" },
   { field: "gate", kind: "gate", text: "G", label: "Gate" },
@@ -26,7 +29,8 @@ const ONEMAP_ATTRIBUTION =
 /** Every pin we can draw for this building. Empty when nothing has a location. */
 export function mapPins(building: BuildingWithClaims, rules: CurrentRule[]): Pin[] {
   const pins: Pin[] = [];
-  if (building.location) pins.push({ at: building.location, kind: "building", text: "🏠", label: building.name });
+  // Building pin: small black location-pin drawing (an SVG string, since Leaflet pins are HTML)
+  if (building.location) pins.push({ at: building.location, kind: "building", text: BUILDING_PIN_SVG, label: building.name });
   for (const { field, kind, text, label } of RULE_PINS) {
     const loc = rules.find((r) => r.field === field)?.value.location;
     if (loc) pins.push({ at: loc, kind, text, label });
@@ -90,7 +94,7 @@ export function BuildingMap({ pins }: { pins: Pin[] }) {
       ref={el}
       role="img"
       aria-label={`Map: ${pins.map((p) => p.label).join(", ")}`}
-      className="rc-map h-48 w-full overflow-hidden rounded-3xl border border-line"
+      className="rc-map h-48 w-full overflow-hidden rounded-[22px]"
     />
   );
 }

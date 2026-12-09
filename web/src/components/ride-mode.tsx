@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { speak } from "@/lib/speech";
 import type { Lang } from "@/lib/lang";
+import { IconScooter } from "./icons";
 
 // Speed-aware briefing: while riding, only a chime. The briefing plays once you slow down.
 // Real GPS speed when available, plus a demo button to fake "slowing down" on stage.
@@ -113,15 +114,16 @@ export function RideMode({
       <button
         type="button"
         onClick={start}
-        className="h-12 w-full rounded-xl border border-line bg-panel-2 font-semibold active:bg-line"
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-bg text-xs font-semibold uppercase tracking-[0.16em] active:bg-line"
       >
-        🛵 Start ride mode
+        <IconScooter className="h-5 w-5 text-accent" />
+        Start ride mode
       </button>
     );
   }
 
   return (
-    <div className="rounded-2xl border border-accent/40 bg-accent/10 p-3">
+    <div className="rounded-[22px] border border-accent/40 bg-bg p-3.5">
       <div className="flex items-center gap-2">
         {/* Pulsing dot: ride mode is listening for GPS */}
         <span className="relative flex h-3 w-3 shrink-0">
@@ -143,7 +145,7 @@ export function RideMode({
         <button
           type="button"
           onClick={play}
-          className="mt-3 h-11 w-full rounded-xl border border-dashed border-accent/60 text-sm font-medium text-accent-soft"
+          className="mt-3 h-11 w-full rounded-full border border-dashed border-accent/60 text-sm font-medium text-accent-soft"
         >
           Demo: simulate slowing down
         </button>
@@ -152,7 +154,7 @@ export function RideMode({
       <button
         type="button"
         onClick={stop}
-        className="mt-2 h-11 w-full rounded-xl border border-line bg-panel-2 text-sm font-semibold active:bg-line"
+        className="mt-2 h-11 w-full rounded-full bg-panel text-xs font-semibold uppercase tracking-[0.16em] active:bg-line"
       >
         End ride
       </button>

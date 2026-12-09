@@ -6,7 +6,7 @@ import type { BuildingWithClaims } from "@/lib/types";
 import { currentRules } from "@/lib/trust";
 import { BAND_LABEL, deliveryScore } from "@/lib/score";
 import { useLocalStore, withLocal } from "@/lib/local-store";
-import { SampleBadge, ScoreBadge, TONE_BG, TONE_TEXT, TypeTile, typeLabel } from "./ui";
+import { BackPill, PageTitle, SampleBadge, ScoreBadge, TONE_BG, TONE_TEXT, TypeTile, typeLabel } from "./ui";
 
 // Ranking list for /scores. Runs in the browser so this phone's own tips and votes count too,
 // same as the home page.
@@ -27,25 +27,19 @@ export function ScoreRanking({ buildings }: { buildings: BuildingWithClaims[] })
 
   return (
     <div className="flex flex-col gap-4">
-      <Link
-        href="/"
-        className="flex h-10 items-center gap-1 self-start rounded-full border border-line bg-panel pl-3 pr-4 text-sm font-medium text-muted active:bg-panel-2"
-      >
-        <span aria-hidden>←</span> Search
-      </Link>
+      <BackPill href="/">Search</BackPill>
 
       {/* Heading + summary card */}
-      <div>
-        <p className="text-sm font-medium text-accent-soft">Based on rider reports</p>
-        <h1 className="text-[1.7rem] font-bold leading-tight">Delivery-Friendly Scores</h1>
-      </div>
-      <section className="rounded-3xl bg-gradient-to-br from-accent/70 via-accent-2/40 to-transparent p-[1.5px]">
-        <div className="rounded-[calc(1.5rem-1.5px)] bg-panel p-4">
-          <p className="text-4xl font-bold leading-none">
+      <PageTitle eyebrow="Based on rider reports">
+        Delivery-Friendly <span className="text-accent">Scores</span>
+      </PageTitle>
+      <section className="rounded-[28px] bg-panel p-[18px]">
+        <div>
+          <p className="font-display text-6xl font-semibold leading-none text-accent">
             {friendly}
-            <span className="text-2xl text-muted"> / {scored.length}</span>
+            <span className="text-3xl text-muted"> / {scored.length}</span>
           </p>
-          <p className="mt-1 font-medium">scored buildings are rider-friendly (70+)</p>
+          <p className="mt-2 text-xs font-semibold uppercase tracking-[0.16em]">Scored buildings are rider-friendly (70+)</p>
           <p className="mt-2 text-sm text-muted">
             Each building is checked against our delivery checklist: rider parking, a 15-minute grace period,
             ride-in access, lift access, lockers or easy drop-off, and posted rules. Good = full marks, a hassle = half,
@@ -58,17 +52,19 @@ export function ScoreRanking({ buildings }: { buildings: BuildingWithClaims[] })
       <ol className="flex flex-col gap-3">
         {ranked.map(({ b, score }, i) => (
           <li key={b.id}>
-            <Link href={`/b/${b.id}`} className="flex items-center gap-3 rounded-3xl border border-line bg-panel p-3 active:bg-panel-2">
-              <span className="w-6 shrink-0 text-center text-lg font-bold text-muted">{score.score != null ? i + 1 : "–"}</span>
+            <Link href={`/b/${b.id}`} className="flex items-center gap-3 rounded-[26px] bg-panel py-3 pl-2 pr-3.5 active:bg-line">
+              <span className="w-6 shrink-0 text-center font-display text-xl font-semibold text-muted">
+                {score.score != null ? String(i + 1).padStart(2, "0") : "–"}
+              </span>
               <TypeTile type={b.building_type} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2">
-                  <span className="text-lg font-semibold leading-tight">{b.name}</span>
+                  <span className="font-bold uppercase leading-tight tracking-[0.04em]">{b.name}</span>
                   {b.sample && <SampleBadge />}
                 </div>
-                <div className="text-sm text-muted">{[typeLabel(b.building_type), b.area].filter(Boolean).join(" · ")}</div>
+                <div className="text-xs uppercase tracking-[0.14em] text-muted">{[typeLabel(b.building_type), b.area].filter(Boolean).join(" · ")}</div>
                 {score.band ? (
-                  <div className={`text-sm font-medium ${TONE_TEXT[score.band]}`}>{BAND_LABEL[score.band]}</div>
+                  <div className={`text-sm font-semibold ${TONE_TEXT[score.band]}`}>{BAND_LABEL[score.band]}</div>
                 ) : (
                   <div className="text-sm text-muted">Not enough reports yet</div>
                 )}

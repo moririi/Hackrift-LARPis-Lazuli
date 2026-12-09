@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { SignExtraction } from "@/lib/types";
 import { ConfirmClaims } from "./confirm-claims";
-import { MockNotice } from "./ui";
+import { BackPill, MockNotice, PageTitle } from "./ui";
+import { IconCamera } from "./icons";
 
 /** Phone photos are huge: shrink to 1600px JPEG before upload (faster, cheaper for the AI). */
 async function shrink(file: File, max = 1600): Promise<Blob> {
@@ -57,28 +57,27 @@ export function SnapSign({ building }: { building: { id: string; name: string } 
   return (
     <div className="flex flex-col gap-4">
       {/* Back to the building: same pill as the building page's "All buildings" */}
-      <Link href={`/b/${building.id}`} className="flex h-10 max-w-full items-center gap-1 self-start rounded-full border border-line bg-panel pl-3 pr-4 text-sm font-medium text-muted active:bg-panel-2">
-        <span aria-hidden>←</span> <span className="truncate">{building.name}</span>
-      </Link>
+      <BackPill href={`/b/${building.id}`}>{building.name}</BackPill>
       <div>
-        <h1 className="text-2xl font-bold">Snap a sign</h1>
-        <p className="text-muted">Site plan, lift lobby, parking or delivery rules. The AI reads it, you check it.</p>
+        <PageTitle eyebrow="Rules on a board or gate">
+          Snap a <span className="text-accent">sign</span>
+        </PageTitle>
+        <p className="mt-2 text-muted">Site plan, lift lobby, parking or delivery rules. The AI reads it, you check it.</p>
       </div>
 
       {preview && (
         // eslint-disable-next-line @next/next/no-img-element -- local blob preview
-        <img src={preview} alt="Your sign photo" className="max-h-72 w-full rounded-2xl object-contain bg-panel" />
+        <img src={preview} alt="Your sign photo" className="max-h-72 w-full rounded-[22px] object-contain bg-panel" />
       )}
 
       {status !== "reading" && (
         <label
-          className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl font-bold ${
-            status === "review"
-              ? "order-last h-12 border border-line bg-panel-2 text-base text-ink"
-              : "h-16 bg-gradient-to-r from-accent to-accent-2 text-accent-ink shadow-lg shadow-accent/30 text-xl"
+          className={`flex cursor-pointer items-center justify-center gap-2 rounded-full font-bold uppercase tracking-[0.18em] ${
+            status === "review" ? "order-last h-12 bg-panel text-xs text-ink" : "h-16 bg-accent text-sm text-accent-ink"
           }`}
         >
-          📷 {preview ? "Retake photo" : "Take a photo"}
+          <IconCamera className="h-5 w-5" />
+          {preview ? "Retake photo" : "Take a photo"}
           <input
             type="file"
             accept="image/*"
@@ -102,7 +101,7 @@ export function SnapSign({ building }: { building: { id: string; name: string } 
           ) : (
             <>
               {!!result.unreadable_parts?.length && (
-                <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn">
+                <p className="rounded-2xl bg-warn/10 px-3 py-2 text-sm text-warn">
                   Couldn&apos;t read: {result.unreadable_parts.join(", ")}
                 </p>
               )}

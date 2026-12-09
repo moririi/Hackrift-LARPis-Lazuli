@@ -37,7 +37,7 @@ export function SyncRefresh() {
   return (
     <div
       role="status"
-      className="fixed inset-x-0 top-16 z-50 mx-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-bad bg-panel px-4 py-3 text-sm text-bad shadow-lg"
+      className="fixed inset-x-0 top-16 z-50 mx-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-bad bg-panel px-4 py-3 text-sm text-bad shadow-lg"
     >
       Couldn&apos;t reach the shared database. Saved on this phone only.
       <span className="mt-1 block text-xs text-muted">{error}</span>

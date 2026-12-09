@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { TipClaims } from "@/lib/types";
 import { ConfirmClaims } from "./confirm-claims";
-import { MockNotice } from "./ui";
+import { BackPill, MockNotice, PageTitle } from "./ui";
+import { IconMic, IconStop } from "./icons";
 import { toWav } from "@/lib/wav";
 
 const SECONDS = 5;
@@ -104,12 +104,12 @@ export function TipRecorder({ building }: { building: { id: string; name: string
   return (
     <div className="flex flex-col gap-4">
       {/* Back to the building: same pill as the building page's "All buildings" */}
-      <Link href={`/b/${building.id}`} className="flex h-10 max-w-full items-center gap-1 self-start rounded-full border border-line bg-panel pl-3 pr-4 text-sm font-medium text-muted active:bg-panel-2">
-        <span aria-hidden>←</span> <span className="truncate">{building.name}</span>
-      </Link>
+      <BackPill href={`/b/${building.id}`}>{building.name}</BackPill>
       <div>
-        <h1 className="text-2xl font-bold">Add a tip</h1>
-        <p className="text-muted">5 seconds. Any language, Singlish OK. e.g. &ldquo;Guard say cannot leave at guardhouse, must go up.&rdquo;</p>
+        <PageTitle eyebrow="After drop-off">
+          Add a <span className="text-accent">tip</span>
+        </PageTitle>
+        <p className="mt-2 text-muted">5 seconds. Any language, Singlish OK. e.g. &ldquo;Guard say cannot leave at guardhouse, must go up.&rdquo;</p>
       </div>
 
       {(status === "idle" || status === "error" || status === "starting" || status === "recording") && (
@@ -117,15 +117,25 @@ export function TipRecorder({ building }: { building: { id: string; name: string
           <button
             type="button"
             onClick={() => (status === "recording" ? stopRecording() : record())}
-            className={`flex h-24 items-center justify-center gap-3 rounded-2xl text-2xl font-bold ${
-              status === "recording" ? "animate-pulse bg-bad text-white" : "bg-gradient-to-r from-accent to-accent-2 text-accent-ink shadow-lg shadow-accent/30"
+            className={`flex h-24 items-center justify-center gap-3 rounded-[32px] text-base font-bold uppercase tracking-[0.18em] ${
+              status === "recording" ? "animate-pulse bg-bad text-bg" : "bg-accent text-accent-ink"
             }`}
           >
-            {status === "recording"
-              ? `■ Recording… ${left}s`
-              : status === "starting"
-                ? "Starting mic…"
-                : "🎙️ Tap to record tip"}
+            {status === "recording" ? (
+              <>
+                <IconStop className="h-5 w-5" /> Recording… {left}s
+              </>
+            ) : status === "starting" ? (
+              "Starting mic…"
+            ) : (
+              <>
+                {/* Black circle with the orange mic, like the Play briefing button */}
+                <span aria-hidden className="grid h-11 w-11 place-items-center rounded-full bg-bg text-accent">
+                  <IconMic className="h-5 w-5" strokeWidth={2.2} />
+                </span>
+                Tap to record tip
+              </>
+            )}
           </button>
           {error && <p className="text-bad">{error}</p>}
 
@@ -140,7 +150,7 @@ export function TipRecorder({ building }: { building: { id: string; name: string
             }}
             className="flex flex-col gap-2"
           >
-            <label htmlFor="typed" className="text-sm text-muted">
+            <label htmlFor="typed" className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">
               Or type it
             </label>
             <textarea
@@ -150,12 +160,12 @@ export function TipRecorder({ building }: { building: { id: string; name: string
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               placeholder="e.g. Park at the motorcycle lots behind Block B"
-              className="rounded-xl border border-line bg-panel p-3 text-base placeholder:text-muted/60 focus:border-accent focus:outline-none"
+              className="rounded-[22px] border border-transparent bg-panel px-4 py-3 text-base placeholder:text-muted focus:border-accent focus:outline-none"
             />
             <button
               type="submit"
-              className={`h-12 rounded-xl font-semibold ${
-                typed.trim() ? "bg-accent text-accent-ink" : "border border-line bg-panel-2 text-ink"
+              className={`h-12 rounded-full text-xs font-bold uppercase tracking-[0.18em] ${
+                typed.trim() ? "bg-accent text-accent-ink" : "bg-panel text-ink"
               }`}
             >
               Send tip
@@ -170,14 +180,14 @@ export function TipRecorder({ building }: { building: { id: string; name: string
         <>
           {result.mock && <MockNotice what="Fixed or keyword-based example." />}
           {result.transcript && (
-            <p className="rounded-xl bg-panel p-3 text-muted">
+            <p className="rounded-[22px] bg-panel p-3.5 text-muted">
               Heard: <q className="italic text-ink">{result.transcript}</q>
             </p>
           )}
           {result.not_a_rule || !result.claims.length ? (
             <div className="flex flex-col gap-3">
               <p className="text-warn">No building rule in that tip. Try saying where to park, the gate, or the lift.</p>
-              <button type="button" onClick={() => setStatus("idle")} className="h-12 rounded-xl bg-panel-2 font-semibold">
+              <button type="button" onClick={() => setStatus("idle")} className="h-12 rounded-full bg-panel text-xs font-bold uppercase tracking-[0.18em]">
                 Try again
               </button>
             </div>
@@ -192,7 +202,7 @@ export function TipRecorder({ building }: { building: { id: string; name: string
               <button
                 type="button"
                 onClick={() => setStatus("idle")}
-                className="h-12 rounded-xl border border-line bg-panel-2 font-semibold"
+                className="h-12 rounded-full bg-panel text-xs font-bold uppercase tracking-[0.18em]"
               >
                 Start over
               </button>

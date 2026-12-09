@@ -11,7 +11,8 @@ import { useLocalStore, withLocal } from "@/lib/local-store";
 import { canListen, listen } from "@/lib/speech";
 import { useClientValue } from "@/lib/use-client";
 import type { Place } from "@/lib/onemap";
-import { Chip, SampleBadge, ScoreBadge, TONE_TEXT, ToneDot, TypeTile, typeLabel } from "./ui";
+import { Chip, PageTitle, SampleBadge, ScoreBadge, SectionTitle, ToneDot, TypeTile, Verdict, typeLabel } from "./ui";
+import { IconArrow, IconMic, IconPin, IconSearch, IconStop } from "./icons";
 
 // Home page: search by name / area / postal code (typed or spoken), filter chips, Near me,
 // and one card per building with the "before accepting" verdict and its Delivery-Friendly Score.
@@ -21,13 +22,14 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Filter chips: "all", a building type, or a verdict tone. One active at a time.
 type Filter = { kind: "all" } | { kind: "type"; type: BuildingType } | { kind: "tone"; tone: Tone };
-const FILTERS: { label: string; filter: Filter }[] = [
+// Verdict chips show a small dot in the verdict colour (instead of emoji).
+const FILTERS: { label: string; filter: Filter; tone?: Tone }[] = [
   { label: "All", filter: { kind: "all" } },
   { label: "Condo", filter: { kind: "type", type: "condo" } },
   { label: "HDB", filter: { kind: "type", type: "hdb" } },
-  { label: "✅ Easy drop", filter: { kind: "tone", tone: "good" } },
-  { label: "⚠️ Some hassle", filter: { kind: "tone", tone: "warn" } },
-  { label: "⛔ Strict", filter: { kind: "tone", tone: "bad" } },
+  { label: "Easy drop", filter: { kind: "tone", tone: "good" }, tone: "good" },
+  { label: "Some hassle", filter: { kind: "tone", tone: "warn" }, tone: "warn" },
+  { label: "Strict", filter: { kind: "tone", tone: "bad" }, tone: "bad" },
 ];
 const sameFilter = (a: Filter, b: Filter) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -104,18 +106,14 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Heading */}
-      <div>
-        <p className="text-sm font-medium text-accent-soft">Before you accept the order</p>
-        <h1 className="text-[1.7rem] font-bold leading-tight">Where are you delivering?</h1>
-      </div>
+      {/* Heading: big condensed title, last word in orange */}
+      <PageTitle eyebrow="Before you accept the order">
+        Where are you <span className="text-accent">delivering?</span>
+      </PageTitle>
 
-      {/* Search bar: magnifier, text box and mic button in one rounded field */}
-      <div className="flex h-14 items-center gap-2 rounded-2xl border border-line bg-panel pl-4 pr-1.5">
-        <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
+      {/* Search bar: magnifier, text box and round orange mic button in one pill */}
+      <div className="flex h-14 items-center gap-2.5 rounded-full bg-panel pl-[18px] pr-1.5">
+        <IconSearch className="h-[18px] w-[18px] text-muted" />
         <label className="sr-only" htmlFor="q">
           Building name or postal code
         </label>
@@ -127,7 +125,7 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
           placeholder="Name, area or postal code"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          className="h-full min-w-0 flex-1 bg-transparent text-lg placeholder:text-muted/70 focus:outline-none"
+          className="h-full min-w-0 flex-1 bg-transparent text-base placeholder:text-muted focus:outline-none"
         />
         {micSupported && (
           <button
@@ -135,17 +133,17 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
             onClick={onMic}
             aria-pressed={listening}
             aria-label={listening ? "Stop listening" : "Say the building name"}
-            className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl ${
-              listening ? "animate-pulse bg-bad text-white" : "bg-accent text-accent-ink"
+            className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${
+              listening ? "animate-pulse bg-bad text-bg" : "bg-accent text-accent-ink"
             }`}
           >
-            {listening ? "■" : "🎤"}
+            {listening ? <IconStop /> : <IconMic className="h-[18px] w-[18px]" strokeWidth={2.2} />}
           </button>
         )}
       </div>
       {listening && (
         <p className="-mt-2 text-sm text-bad" aria-live="polite">
-          Listening… say the building name. Tap ■ to stop.
+          Listening… say the building name. Tap the red button to stop.
         </p>
       )}
 
@@ -155,40 +153,45 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
           type="button"
           onClick={onNearMe}
           disabled={locating}
-          className="h-10 shrink-0 rounded-full border border-accent/60 bg-accent/15 px-4 text-sm font-semibold text-accent-soft active:bg-accent/25 disabled:opacity-60"
+          className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-panel px-4 text-xs font-semibold uppercase tracking-[0.14em] active:bg-line disabled:opacity-60"
         >
-          {locating ? "Finding you…" : pos ? "📍 Update location" : "📍 Near me"}
+          <IconPin className="h-[15px] w-[15px] text-accent" strokeWidth={2.4} />
+          {locating ? "Finding you…" : pos ? "Update location" : "Near me"}
         </button>
-        {FILTERS.map(({ label, filter: f }) => (
+        {FILTERS.map(({ label, filter: f, tone }) => (
           <Chip key={label} active={sameFilter(filter, f)} onClick={() => setFilter(f)}>
+            {tone && <ToneDot tone={tone} />}
             {label}
           </Chip>
         ))}
       </div>
       {error && <p className="text-sm text-bad">{error}</p>}
 
-      {/* "You're at" shortcut: big violet card straight to the briefing */}
+      {/* "You're at" shortcut: orange card straight to the briefing */}
       {here && (
         <Link
           href={`/b/${here.b.id}`}
-          className="flex items-center gap-3 rounded-3xl bg-gradient-to-br from-accent to-accent-2 p-4 text-white shadow-lg shadow-accent/25 active:opacity-90"
+          className="flex items-center gap-3 rounded-[26px] bg-accent p-4 text-accent-ink active:opacity-90"
         >
-          <span className="text-3xl" aria-hidden>
-            📍
+          <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-bg text-accent">
+            <IconPin className="h-[22px] w-[22px]" />
           </span>
-          <span className="flex-1">
-            <span className="block text-sm font-medium opacity-90">You&apos;re at</span>
-            <span className="block text-xl font-bold leading-tight">{here.b.name}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-semibold uppercase tracking-[0.18em]">You&apos;re at</span>
+            <span className="block font-display text-2xl font-semibold uppercase leading-tight">{here.b.name}</span>
           </span>
-          <span className="rounded-full bg-white/20 px-3 py-1.5 font-semibold">Briefing →</span>
+          <span className="rounded-full bg-bg px-3 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-accent">Briefing</span>
         </Link>
       )}
 
       {/* Building list */}
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">{pos ? "Nearest buildings" : "Buildings"}</h2>
-        <Link href="/scores" className="text-sm font-medium text-accent-soft">
-          Score = rider-friendliness →
+      <div className="flex items-center justify-between">
+        <SectionTitle>{pos ? "Nearest buildings" : "Buildings"}</SectionTitle>
+        <Link
+          href="/scores"
+          className="flex h-11 items-center gap-1 text-xs font-semibold uppercase tracking-[0.14em] text-accent-soft"
+        >
+          Score = rider-friendly <IconArrow className="h-4 w-4" />
         </Link>
       </div>
       <ul className="flex flex-col gap-3">
@@ -196,24 +199,21 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
           <li key={b.id}>
             <Link
               href={`/b/${b.id}`}
-              className="flex gap-3 rounded-3xl border border-line bg-panel p-3 active:bg-panel-2"
+              className="flex items-center gap-3 rounded-[26px] bg-panel py-3 pl-3 pr-3.5 active:bg-line"
             >
               <TypeTile type={b.building_type} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="text-lg font-semibold leading-tight">{b.name}</span>
+                  <span className="font-bold uppercase leading-tight tracking-[0.04em]">{b.name}</span>
                   {b.sample && <SampleBadge />}
                 </div>
-                <div className="text-sm text-muted">
+                <div className="text-xs uppercase tracking-[0.14em] text-muted">
                   {[typeLabel(b.building_type), b.area, d != null && Number.isFinite(d) ? `${formatDistance(d)} away` : null]
                     .filter(Boolean)
                     .join(" · ")}
                 </div>
-                <div className={`mt-1.5 flex items-start gap-2 text-sm ${TONE_TEXT[v.tone]}`}>
-                  <span className="mt-1.5">
-                    <ToneDot tone={v.tone} />
-                  </span>
-                  <span className="line-clamp-2">{v.text}</span>
+                <div className="mt-1 text-sm leading-snug">
+                  <Verdict tone={v.tone} text={v.text} clamp />
                 </div>
               </div>
               <ScoreBadge score={score} />
@@ -221,7 +221,7 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
           </li>
         ))}
         {!results.length && (
-          <li className="rounded-3xl border border-dashed border-line p-4 text-muted">
+          <li className="rounded-[26px] border border-dashed border-line p-4 text-muted">
             {q ? <>None of our buildings match &ldquo;{q}&rdquo; yet.</> : "No buildings match this filter."}
           </li>
         )}
@@ -231,7 +231,7 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
       {(newPlaces.length > 0 || places.state === "loading" || places.state === "error") && (
         <section aria-label="Anywhere in Singapore" className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between">
-            <h2 className="text-lg font-semibold">Anywhere in Singapore</h2>
+            <SectionTitle>Anywhere in Singapore</SectionTitle>
             <span className="text-xs text-muted">Addresses: OneMap, SLA</span>
           </div>
           {places.state === "loading" && !newPlaces.length && <p className="text-sm text-muted">Searching Singapore…</p>}
@@ -241,16 +241,16 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
               <li key={p.postal}>
                 <Link
                   href={`/b/sg-${p.postal}`}
-                  className="flex items-center gap-3 rounded-2xl border border-line bg-panel px-4 py-3 active:bg-panel-2"
+                  className="flex items-center gap-3 rounded-[26px] bg-panel py-3 pl-3 pr-4 active:bg-line"
                 >
-                  <span className="text-2xl" aria-hidden>
-                    📍
+                  <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-bg text-muted">
+                    <IconPin className="h-5 w-5" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-semibold leading-tight">{p.name}</span>
+                    <span className="block font-bold uppercase leading-tight tracking-[0.04em]">{p.name}</span>
                     <span className="block truncate text-sm text-muted">{p.address}</span>
                   </span>
-                  <span className="shrink-0 text-xs text-muted">No info yet →</span>
+                  <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">No info yet</span>
                 </Link>
               </li>
             ))}

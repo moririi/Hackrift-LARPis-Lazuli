@@ -1,17 +1,22 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Barlow, Barlow_Condensed } from "next/font/google";
 import { SyncRefresh } from "@/components/sync-refresh";
+import { IconChart, IconPin } from "@/components/icons";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Fonts (Mission + Treat design). Used on: every page.
+// Barlow: body text. Barlow Condensed: big uppercase headings and score numbers (class font-display).
+const barlow = Barlow({
+  variable: "--font-barlow",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const barlowCondensed = Barlow_Condensed({
+  variable: "--font-barlow-condensed",
   subsets: ["latin"],
+  weight: ["500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -21,7 +26,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0c0a14",
+  themeColor: "#0a0a0a",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -29,31 +34,25 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" className={`${barlow.variable} ${barlowCondensed.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">
         {/* z-40: above page content, including the map (see .rc-map in globals.css); below the save-error notice (z-50) */}
-        <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
-          <div className="mx-auto flex max-w-md items-center gap-2 px-4 py-3">
-            <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
-              {/* Logo: a door with a location pin, on a violet-to-fuchsia tile */}
-              <span
-                aria-hidden
-                className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-accent to-accent-2 text-white shadow-lg shadow-accent/30"
-              >
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M6 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17" />
-                  <path d="M3 21h18" />
-                  <circle cx="13" cy="12.5" r="1" fill="currentColor" />
-                </svg>
+        <header className="sticky top-0 z-40 bg-bg/90 backdrop-blur">
+          <div className="mx-auto flex max-w-md items-center gap-2 px-4 py-2.5">
+            <Link href="/" className="flex items-center gap-2.5 text-sm font-bold uppercase tracking-[0.22em]">
+              {/* Logo: black location pin on an orange circle */}
+              <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-accent text-accent-ink">
+                <IconPin className="h-4 w-4" strokeWidth={2.6} />
               </span>
               Rider Copilot
             </Link>
             {/* Link to the Delivery-Friendly Score ranking */}
             <Link
               href="/scores"
-              className="ml-auto flex h-9 items-center gap-1.5 rounded-full border border-line bg-panel px-3 text-sm font-semibold active:bg-panel-2"
+              className="ml-auto flex h-11 items-center gap-1.5 rounded-full bg-panel px-4 text-xs font-semibold uppercase tracking-[0.18em] active:bg-line"
             >
-              <span aria-hidden>🏆</span> Scores
+              <IconChart className="h-4 w-4 text-accent" strokeWidth={2.4} />
+              Scores
             </Link>
           </div>
         </header>

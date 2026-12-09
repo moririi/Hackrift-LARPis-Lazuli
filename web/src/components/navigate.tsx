@@ -1,6 +1,7 @@
 import type { BuildingWithClaims } from "@/lib/types";
 import type { CurrentRule } from "@/lib/trust";
 import { googleMapsUrl, navTarget, wazeUrl } from "@/lib/geo";
+import { IconCompass } from "./icons";
 
 // We don't replace Google Maps. We send it to the right gate.
 export function Navigate({ building, rules }: { building: BuildingWithClaims; rules: CurrentRule[] }) {
@@ -9,13 +10,13 @@ export function Navigate({ building, rules }: { building: BuildingWithClaims; ru
 
   // Big buttons: riders wear gloves
   const btn =
-    "flex h-14 items-center justify-center gap-2 rounded-2xl border border-line bg-panel-2 text-lg font-semibold active:bg-line";
+    "flex h-14 items-center justify-center gap-2 rounded-full bg-bg text-sm font-semibold uppercase tracking-[0.14em] active:bg-line";
 
   return (
     <section aria-labelledby="nav-h" className="flex flex-col gap-2">
       <div>
-        <h2 id="nav-h" className="text-lg font-semibold">
-          <span aria-hidden>🧭 </span>
+        <h2 id="nav-h" className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.2em]">
+          <IconCompass className="h-[18px] w-[18px] text-accent" />
           Navigate to {target.label}
         </h2>
         <p className="text-sm text-muted">
@@ -26,10 +27,10 @@ export function Navigate({ building, rules }: { building: BuildingWithClaims; ru
       </div>
       <div className="grid grid-cols-2 gap-3">
         <a href={googleMapsUrl(target.location)} target="_blank" rel="noopener noreferrer" className={btn}>
-          <span aria-hidden>🗺️</span> Google Maps
+          Google Maps
         </a>
         <a href={wazeUrl(target.location)} target="_blank" rel="noopener noreferrer" className={btn}>
-          <span aria-hidden>🚗</span> Waze
+          Waze
         </a>
       </div>
     </section>
