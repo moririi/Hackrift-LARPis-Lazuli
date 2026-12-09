@@ -4,20 +4,38 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { BuildingWithClaims } from "@/lib/types";
 import { currentRules, FIELD_LABEL, shortDate, type CurrentRule } from "@/lib/trust";
-import { templateBriefing } from "@/lib/briefing";
+import { templateBriefing, verdict } from "@/lib/briefing";
+import { BAND_LABEL, deliveryScore, type DeliveryScore } from "@/lib/score";
 import { resetLocal, useLocalStore, vote, withLocal } from "@/lib/local-store";
 import { canSpeak, speak, stopSpeaking } from "@/lib/speech";
 import { useClientValue } from "@/lib/use-client";
+import { BuildingMap, mapPins, type Pin } from "./building-map";
 import { Navigate } from "./navigate";
 import { RideMode } from "./ride-mode";
-import { Panel, SampleBadge, SourceBadge, TONE_BORDER, TONE_TEXT } from "./ui";
+import {
+  FIELD_ICON,
+  Panel,
+  SampleBadge,
+  ScoreBadge,
+  SourceBadge,
+  TONE_BG,
+  TONE_BORDER,
+  TONE_TEXT,
+  ToneDot,
+  TypeTile,
+  typeLabel,
+} from "./ui";
 
 export function BuildingView({ building }: { building: BuildingWithClaims }) {
   const store = useLocalStore();
+  // Current rules after the trust merge, including this phone's own tips and votes
   const rules = useMemo(
     () => currentRules(withLocal(building.claims, store, building.id)),
     [building, store],
   );
+  const score = useMemo(() => deliveryScore(rules), [rules]);
+  const pins = useMemo(() => mapPins(building, rules), [building, rules]);
+  const v = verdict(rules);
   const template = templateBriefing(building.name, rules);
   const aiBriefing = useAiBriefing(building.name, rules);
   const briefing = aiBriefing ?? template;
@@ -41,40 +59,80 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <Link href="/" className="text-sm text-muted">
-          ← All buildings
-        </Link>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold leading-tight">{building.name}</h1>
-          {building.sample && <SampleBadge />}
-        </div>
-        <p className="text-muted">
-          {[building.area, building.building_type.toUpperCase(), building.postal_code].filter(Boolean).join(" · ")}
-        </p>
-      </div>
+      {/* Back button */}
+      <Link
+        href="/"
+        className="flex h-10 items-center gap-1 self-start rounded-full border border-line bg-panel pl-3 pr-4 text-sm font-medium text-muted active:bg-panel-2"
+      >
+        <span aria-hidden>←</span> All buildings
+      </Link>
 
+      {/* Header card: who, the verdict, the score, and the spoken briefing.
+          Violet glow border, like the "estimated arrival" card in delivery apps. */}
+      <section className="rounded-3xl bg-gradient-to-br from-accent/70 via-accent-2/40 to-transparent p-[1.5px] shadow-xl shadow-accent/10">
+        <div className="flex flex-col gap-4 rounded-[calc(1.5rem-1.5px)] bg-panel p-4">
+          <div className="flex gap-3">
+            <TypeTile type={building.building_type} size="lg" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-bold leading-tight">{building.name}</h1>
+                {building.sample && <SampleBadge />}
+              </div>
+              <p className="text-sm text-muted">
+                {[typeLabel(building.building_type), building.area, building.postal_code].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+          </div>
+
+          {/* One-line verdict, coloured by the worst rule */}
+          <p className={`flex items-start gap-2 rounded-2xl bg-panel-2 px-3 py-2.5 text-base font-medium ${TONE_TEXT[v.tone]}`}>
+            <span className="mt-2">
+              <ToneDot tone={v.tone} />
+            </span>
+            <span>{v.text}</span>
+          </p>
+
+          <ScoreBar score={score} />
+
+          {/* Spoken briefing */}
+          <button
+            type="button"
+            onClick={toggleBriefing}
+            disabled={!speechOk}
+            className="flex h-16 items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-accent to-accent-2 text-xl font-bold text-accent-ink shadow-lg shadow-accent/30 active:opacity-90 disabled:opacity-50"
+          >
+            {speaking ? "■ Stop" : "▶ Play briefing"}
+          </button>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-accent-soft">
+              {aiBriefing ? "AI briefing" : "Briefing"}
+            </p>
+            <p className="mt-1 text-lg leading-snug" aria-live="polite">
+              {briefing}
+            </p>
+          </div>
+          {!speechOk && <p className="text-sm text-bad">This browser can&apos;t speak. Read the text above.</p>}
+          <RideMode briefing={briefing} onSpeaking={setSpeaking} />
+        </div>
+      </section>
+
+      {/* Getting there: mini map + Google Maps / Waze buttons */}
       <Panel className="flex flex-col gap-3">
-        <button
-          type="button"
-          onClick={toggleBriefing}
-          disabled={!speechOk}
-          className="flex h-16 items-center justify-center gap-3 rounded-xl bg-accent text-xl font-bold text-accent-ink active:opacity-90 disabled:opacity-50"
-        >
-          {speaking ? "■ Stop" : "▶ Play briefing"}
-        </button>
-        <p className="text-xs font-medium uppercase tracking-wide text-muted">
-          {aiBriefing ? "AI briefing" : "Briefing"}
-        </p>
-        <p className="-mt-2 text-lg leading-snug" aria-live="polite">
-          {briefing}
-        </p>
-        {!speechOk && <p className="text-sm text-bad">This browser can&apos;t speak. Read the text above.</p>}
-        <RideMode briefing={briefing} onSpeaking={setSpeaking} />
+        <BuildingMap pins={pins} />
+        {pins.length > 1 && (
+          <p className="-mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+            {pins.map((p) => (
+              <span key={p.kind}>
+                <span aria-hidden className={`mr-1.5 inline-block h-2.5 w-2.5 rounded-full ${LEGEND_DOT[p.kind]}`} />
+                {p.kind === "building" ? "Building" : p.label}
+              </span>
+            ))}
+          </p>
+        )}
+        <Navigate building={building} rules={rules} />
       </Panel>
 
-      <Navigate building={building} rules={rules} />
-
+      {/* Rules */}
       <div className="flex items-baseline justify-between">
         <h2 className="text-lg font-semibold">Rules</h2>
         <span className="text-sm text-muted">Source · last seen · confidence</span>
@@ -84,8 +142,8 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
           <RuleCard key={r.id} rule={r} myVote={store.votes[r.id]} />
         ))}
         {!rules.length && (
-          <li className="rounded-2xl border border-dashed border-line p-4 text-muted">
-            Nothing known yet. Be the first: snap a sign or add a tip.
+          <li className="rounded-3xl border border-dashed border-line p-4 text-muted">
+            Nothing known yet. Be the first: add a tip after your drop-off.
           </li>
         )}
       </ul>
@@ -104,19 +162,31 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
         </button>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-        <div className="mx-auto grid max-w-md grid-cols-2 gap-3 px-4 py-3">
+      {/* Sticky bottom bar. "Add a tip" is the main action: most buildings post no rules,
+          so riders' voice tips are the main source. "Sign" is secondary (signs are rare). */}
+      <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <div className="mx-auto flex max-w-md gap-3 px-4 py-3">
           <Link
             href={`/b/${building.id}/snap`}
-            className="flex h-14 items-center justify-center gap-2 rounded-xl bg-panel-2 text-lg font-semibold active:bg-line"
+            aria-label="Snap a sign"
+            className="flex h-16 w-24 shrink-0 flex-col items-center justify-center rounded-2xl border border-line bg-panel-2 text-sm font-semibold active:bg-line"
           >
-            📷 Snap a sign
+            <span className="text-2xl leading-none" aria-hidden>
+              📷
+            </span>
+            Sign
           </Link>
           <Link
             href={`/b/${building.id}/tip`}
-            className="flex h-14 items-center justify-center gap-2 rounded-xl bg-panel-2 text-lg font-semibold active:bg-line"
+            className="flex h-16 flex-1 items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-accent to-accent-2 px-4 text-accent-ink shadow-lg shadow-accent/30 active:opacity-90"
           >
-            🎙️ Add a tip
+            <span className="text-3xl leading-none" aria-hidden>
+              🎙️
+            </span>
+            <span className="flex flex-col items-start leading-tight">
+              <span className="text-xl font-bold">Add a tip</span>
+              <span className="text-xs font-medium opacity-85">After drop-off · 5 seconds</span>
+            </span>
           </Link>
         </div>
       </nav>
@@ -124,22 +194,76 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
   );
 }
 
+// Map legend dot colours: same colours as the map pins in globals.css (.rc-pin--*)
+const LEGEND_DOT: Record<Pin["kind"], string> = {
+  building: "bg-accent",
+  parking: "bg-emerald-500",
+  gate: "bg-sky-500",
+  drop: "bg-accent-2",
+};
+
+// Delivery-Friendly Score: number, band, progress bar, and a tap-to-open checklist
+function ScoreBar({ score }: { score: DeliveryScore }) {
+  return (
+    <details className="group rounded-2xl bg-panel-2 px-3 py-2.5">
+      <summary className="flex cursor-pointer list-none items-center gap-3">
+        <ScoreBadge score={score} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs font-semibold uppercase tracking-wide text-muted">Delivery-Friendly Score</span>
+          {score.score != null ? (
+            <>
+              <span className={`block font-semibold ${TONE_TEXT[score.band!]}`}>
+                {score.score}/100 · {BAND_LABEL[score.band!]}
+              </span>
+              <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-line">
+                <span className={`block h-full rounded-full ${TONE_BG[score.band!]}`} style={{ width: `${score.score}%` }} />
+              </span>
+            </>
+          ) : (
+            <span className="block text-sm text-muted">Not enough rider reports yet</span>
+          )}
+        </span>
+        <span aria-hidden className="text-muted transition-transform group-open:rotate-180">
+          ⌄
+        </span>
+      </summary>
+      {/* Checklist from the LTA/URA delivery guide */}
+      <ul className="mt-3 flex flex-col gap-1.5 border-t border-line pt-3 text-sm">
+        {score.items.map((i) => (
+          <li key={i.key} className="flex items-center gap-2">
+            {i.tone ? <ToneDot tone={i.tone} /> : <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-muted" />}
+            <span className={i.tone ? "" : "text-muted"}>{i.label}</span>
+            {!i.tone && <span className="ml-auto text-xs text-muted">no report</span>}
+          </li>
+        ))}
+        <li className="pt-1 text-xs text-muted">
+          Based on rider reports · {score.known} of {score.total} checks known · LTA/URA delivery guide checklist
+        </li>
+      </ul>
+    </details>
+  );
+}
+
 const CONF_TEXT = { high: "High confidence", medium: "Medium confidence", low: "Unconfirmed" } as const;
 
+// One rule: icon + field name, the rule text in its tone colour, what it was before, source/date/confidence, votes
 function RuleCard({ rule: r, myVote }: { rule: CurrentRule; myVote?: 1 | -1 }) {
   const tone = r.value.tone ?? "warn";
   return (
-    <li className={`rounded-2xl border border-l-4 border-line bg-panel p-4 ${TONE_BORDER[tone]}`}>
+    <li className={`rounded-3xl border border-l-4 border-line bg-panel p-4 ${TONE_BORDER[tone]}`}>
       <div className="flex items-center gap-2">
+        <span aria-hidden className="grid h-8 w-8 place-items-center rounded-xl bg-panel-2 text-base">
+          {FIELD_ICON[r.field]}
+        </span>
         <span className="text-sm font-semibold uppercase tracking-wide text-muted">{FIELD_LABEL[r.field]}</span>
         {r.status === "disputed" && (
-          <span className="rounded-full bg-bad/15 px-2 py-0.5 text-xs text-bad">Disputed</span>
+          <span className="rounded-full bg-bad/15 px-2 py-0.5 text-xs font-medium text-bad">Disputed</span>
         )}
         {r.changedFrom && (
-          <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs text-accent">Changed</span>
+          <span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs font-medium text-accent-soft">Changed</span>
         )}
       </div>
-      <p className={`mt-1 text-lg font-medium leading-snug ${TONE_TEXT[tone]}`}>
+      <p className={`mt-2 text-lg font-medium leading-snug ${TONE_TEXT[tone]}`}>
         {r.value.text}
         {r.value.time_condition && <span className="text-muted"> ({r.value.time_condition})</span>}
       </p>
@@ -169,7 +293,7 @@ function VoteButton({ active, onClick, label, bad }: { active: boolean; onClick:
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`h-10 rounded-lg border px-3 text-sm font-medium ${active ? on : "border-line text-muted"}`}
+      className={`h-11 flex-1 rounded-xl border px-3 text-sm font-semibold ${active ? on : "border-line bg-panel-2 text-muted"}`}
     >
       {bad ? "👎" : "👍"} {label}
     </button>
