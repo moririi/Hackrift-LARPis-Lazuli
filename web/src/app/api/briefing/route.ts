@@ -5,7 +5,7 @@ import { BRIEFING_SCHEMA } from "@/lib/ai/schemas";
 // POST /api/briefing   JSON: { name, rules: [{ field, value, source, seen, confirmations, confidence, changed? }] }
 // Returns { briefing } of at most ~25 words. 204 when there is no key: the app then uses its template briefing.
 
-export const maxDuration = 20;
+export const maxDuration = 30;
 
 export async function POST(req: Request) {
   if (!hasGemini()) return new Response(null, { status: 204 });
