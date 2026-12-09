@@ -31,7 +31,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">
-        <header className="sticky top-0 z-10 border-b border-line bg-bg/90 backdrop-blur">
+        {/* z-40: above page content, including the map (see .rc-map in globals.css); below the save-error notice (z-50) */}
+        <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
           <div className="mx-auto flex max-w-md items-center gap-2 px-4 py-3">
             <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
               {/* Logo: a door with a location pin, on a violet-to-fuchsia tile */}
@@ -46,6 +47,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 </svg>
               </span>
               Rider Copilot
+            </Link>
+            {/* Link to the Delivery-Friendly Score ranking */}
+            <Link
+              href="/scores"
+              className="ml-auto flex h-9 items-center gap-1.5 rounded-full border border-line bg-panel px-3 text-sm font-semibold active:bg-panel-2"
+            >
+              <span aria-hidden>🏆</span> Scores
             </Link>
           </div>
         </header>

@@ -111,7 +111,7 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
       </div>
 
       {/* Search bar: magnifier, text box and mic button in one rounded field */}
-      <div className="flex h-14 items-center gap-2 rounded-2xl border border-line bg-panel pl-4 pr-1.5 focus-within:border-accent">
+      <div className="flex h-14 items-center gap-2 rounded-2xl border border-line bg-panel pl-4 pr-1.5">
         <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
@@ -187,7 +187,9 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
       {/* Building list */}
       <div className="flex items-baseline justify-between">
         <h2 className="text-lg font-semibold">{pos ? "Nearest buildings" : "Buildings"}</h2>
-        <span className="text-sm text-muted">Score = rider-friendliness</span>
+        <Link href="/scores" className="text-sm font-medium text-accent-soft">
+          Score = rider-friendliness →
+        </Link>
       </div>
       <ul className="flex flex-col gap-3">
         {results.map(({ b, v, score, d }) => (

@@ -38,10 +38,15 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Visible keyboard focus everywhere */
-:focus-visible {
-  outline: 3px solid var(--color-accent);
-  outline-offset: 2px;
+/* Visible keyboard focus everywhere.
+   Used on: every page. Kept in the base layer so a component can replace it with its own focus style
+   (e.g. the search bar and tip boxes use focus:outline-none and light up their rounded border instead).
+   Outside a layer it would beat those utilities and draw a square box inside the rounded field. */
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
 }
 
 /* ---------------------------------------------------------------
@@ -60,8 +65,16 @@ body {
    Used on: building page (/b/[id]) mini map
    --------------------------------------------------------------- */
 
-/* Dark background while map tiles load, so the card never flashes white */
+/* Dark background while map tiles load, so the card never flashes white.
+   z-index 0 + isolation keep Leaflet's own layers (z-index 400-1000) inside the map,
+   so the map scrolls UNDER the sticky header and the sticky bottom bar instead of over them. */
 .rc-map.leaflet-container {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  /* Own compositing layer: makes iPhone Safari clip the map tiles to the rounded corners
+     and keep them in this layer, instead of drawing them over fixed/sticky bars */
+  transform: translateZ(0);
   background: var(--color-panel-2);
   font-family: var(--font-sans);
 }

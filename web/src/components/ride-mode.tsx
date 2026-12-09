@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { speak } from "@/lib/speech";
+import type { Lang } from "@/lib/lang";
 
 // Speed-aware briefing: while riding, only a chime. The briefing plays once you slow down.
 // Real GPS speed when available, plus a demo button to fake "slowing down" on stage.
@@ -11,7 +12,15 @@ const MOVING_KMH = 15;
 
 type WakeLock = { release: () => Promise<void> };
 
-export function RideMode({ briefing, onSpeaking }: { briefing: string; onSpeaking: (v: boolean) => void }) {
+export function RideMode({
+  briefing,
+  lang = "en",
+  onSpeaking,
+}: {
+  briefing: string;
+  lang?: Lang; // language the briefing text is written in, so the matching voice reads it
+  onSpeaking: (v: boolean) => void;
+}) {
   const [on, setOn] = useState(false);
   const [kmh, setKmh] = useState<number | null>(null);
   const [played, setPlayed] = useState(false);
@@ -23,9 +32,11 @@ export function RideMode({ briefing, onSpeaking }: { briefing: string; onSpeakin
   const playedRef = useRef(false);
   const briefingRef = useRef(briefing);
   const onSpeakingRef = useRef(onSpeaking);
+  const langRef = useRef(lang);
 
   useEffect(() => {
     briefingRef.current = briefing;
+    langRef.current = lang;
     onSpeakingRef.current = onSpeaking;
   });
 
@@ -34,7 +45,7 @@ export function RideMode({ briefing, onSpeaking }: { briefing: string; onSpeakin
     playedRef.current = true;
     setPlayed(true);
     onSpeakingRef.current(true);
-    speak(briefingRef.current, () => onSpeakingRef.current(false));
+    speak(briefingRef.current, () => onSpeakingRef.current(false), langRef.current);
   }
 
   async function requestWakeLock() {
@@ -110,32 +121,41 @@ export function RideMode({ briefing, onSpeaking }: { briefing: string; onSpeakin
   }
 
   return (
-    <div className="rounded-xl border border-accent/40 bg-accent/10 p-3">
+    <div className="rounded-2xl border border-accent/40 bg-accent/10 p-3">
       <div className="flex items-center gap-2">
-        <span className="relative flex h-3 w-3">
+        {/* Pulsing dot: ride mode is listening for GPS */}
+        <span className="relative flex h-3 w-3 shrink-0">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
           <span className="relative inline-flex h-3 w-3 rounded-full bg-accent" />
         </span>
-        <span className="font-semibold">
+        <span className="font-semibold leading-tight">
           {played ? "Briefing played" : "Riding: briefing plays when you slow down"}
         </span>
-        <button type="button" onClick={stop} className="ml-auto text-sm text-muted underline">
-          End ride
-        </button>
       </div>
-      <p className="mt-1 text-sm text-muted">
-        {kmh != null ? `${Math.round(kmh)} km/h` : "Waiting for GPS speed…"}
-        {gpsError && ` · ${gpsError}`}
-      </p>
+      {/* One status at a time: the GPS problem if there is one, else the speed, else waiting.
+          Hidden once the briefing has played: there's nothing left to wait for. */}
+      {!played && (
+        <p className={`mt-1 text-sm ${gpsError ? "text-warn" : "text-muted"}`}>
+          {gpsError ?? (kmh != null ? `${Math.round(kmh)} km/h` : "Waiting for GPS speed…")}
+        </p>
+      )}
       {demo && !played && (
         <button
           type="button"
           onClick={play}
-          className="mt-3 h-11 w-full rounded-lg border border-dashed border-accent/60 text-sm font-medium text-accent"
+          className="mt-3 h-11 w-full rounded-xl border border-dashed border-accent/60 text-sm font-medium text-accent-soft"
         >
           Demo: simulate slowing down
         </button>
       )}
+      {/* Full-width so it's easy to hit with gloves */}
+      <button
+        type="button"
+        onClick={stop}
+        className="mt-2 h-11 w-full rounded-xl border border-line bg-panel-2 text-sm font-semibold active:bg-line"
+      >
+        End ride
+      </button>
     </div>
   );
 }

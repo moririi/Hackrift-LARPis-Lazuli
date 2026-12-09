@@ -1,7 +1,8 @@
 import type { Field, Tone } from "./types";
 import type { CurrentRule } from "./trust";
 
-// Delivery-Friendly Score: how well a building follows the LTA/URA delivery guide checklist,
+// Delivery-Friendly Score: how well a building does on our delivery checklist (what riders need
+// at the door: parking, grace period, ride-in, lifts, drop-off, posted rules),
 // worked out from the CURRENT rules (after the trust merge). Labelled "based on rider reports" in the UI.
 //
 // Each checklist item scores: good = 1, hassle (warn) = 0.5, blocker (bad) = 0.
@@ -22,7 +23,7 @@ export type DeliveryScore = {
   items: ChecklistItem[];
 };
 
-// Checklist from the LTA/URA guide. Each item reads the first field that has a rule.
+// Our delivery checklist. Each item reads the first field that has a rule.
 const CHECKLIST: { key: string; label: string; fields: Field[] }[] = [
   { key: "bay", label: "Rider parking / delivery bay", fields: ["parking"] },
   { key: "grace", label: "Grace period (15 min+)", fields: ["grace_period"] },
@@ -53,8 +54,10 @@ export function deliveryScore(rules: CurrentRule[]): DeliveryScore {
 }
 
 /** Short word for the score band, shown next to the number. */
+// Words differ from the verdict line ("Easy drop / Some hassle / Heads up"): the score is an average,
+// the verdict is the worst single rule, so the same word for both would contradict on screen.
 export const BAND_LABEL: Record<Tone, string> = {
   good: "Rider-friendly",
-  warn: "Some hassle",
+  warn: "Mixed",
   bad: "Rider-unfriendly",
 };
