@@ -17,9 +17,12 @@ export type Place = {
 };
 
 const BASE = "https://www.onemap.gov.sg";
-const EMAIL = process.env.ONEMAP_EMAIL?.trim();
-const PASSWORD = process.env.ONEMAP_PASSWORD?.trim();
-const STATIC_TOKEN = process.env.ONEMAP_TOKEN?.trim();
+// Values pasted into a dashboard often pick up spaces, quotes or the "KEY=" part of a .env line: strip them.
+const clean = (v: string | undefined, key: string) =>
+  (v ?? "").trim().replace(new RegExp(`^${key}\\s*=\\s*`), "").trim().replace(/^["']|["']$/g, "").trim() || undefined;
+const EMAIL = clean(process.env.ONEMAP_EMAIL, "ONEMAP_EMAIL");
+const PASSWORD = clean(process.env.ONEMAP_PASSWORD, "ONEMAP_PASSWORD");
+const STATIC_TOKEN = clean(process.env.ONEMAP_TOKEN, "ONEMAP_TOKEN");
 
 export function hasOneMap() {
   return Boolean(STATIC_TOKEN || (EMAIL && PASSWORD));
@@ -42,7 +45,11 @@ async function getToken(force = false): Promise<string> {
     cache: "no-store",
   });
   const json = (await res.json().catch(() => ({}))) as { access_token?: string; expiry_timestamp?: string; error?: string };
-  if (!res.ok || !json.access_token) throw new OneMapError(`OneMap login failed: ${json.error ?? res.status}`);
+  if (!res.ok || !json.access_token) {
+    // Never log the password; the email's shape is enough to spot a bad paste
+    const shape = EMAIL ? `${EMAIL.length} chars, ${EMAIL.includes("@") ? "has @" : "no @"}` : "missing";
+    throw new OneMapError(`OneMap login failed: ${json.error ?? res.status} (ONEMAP_EMAIL: ${shape})`);
+  }
   const expires = Number(json.expiry_timestamp) * 1000 || Date.now() + 3 * 24 * 60 * 60 * 1000;
   token = { value: json.access_token, expires };
   return token.value;
