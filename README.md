@@ -4,7 +4,7 @@
 
 Rider Copilot is a hands-free voice assistant that tells delivery riders a building's rules (where to park, whether they can ride in, whether the guardhouse accepts orders, which lift lobby to use) **before they accept an order, as they arrive, and after drop-off**. Riders add 5-second voice tips and photos of signs; an **AI trust engine** keeps every rule sourced, dated and rated for confidence.
 
-**Live app:** https://hackrift-larpis-lazuli.vercel.app (built for a phone; add it to your home screen to open it full-screen)
+**Live app:** https://ridercopilot-sg.vercel.app (built for a phone; add it to your home screen to open it full-screen)
 
 ## What it does
 
@@ -109,18 +109,10 @@ npm run ai:check   # test the Gemini key and list the models it can use
 
 | Role | Name | Owns |
 | --- | --- | --- |
-| Repo owner, front end, deployment | mori ([@moririi](https://github.com/moririi)) | App front end, voice, Ride mode, navigation, Vercel |
-| AI | Trav | Gemini sign reading, tip structuring, briefings |
-| Database, backend, UI/UX | Johoo | Supabase, trust engine wiring, scores, languages, motorcycle lots, design |
-| Field + pitch | _to fill in_ | Interviews, building photos, time trial, deck, video |
-
-## Key dates
-
-| When (SGT) | Milestone |
-| --- | --- |
-| Thu 10 Dec, 08:00 | Feature freeze |
-| Thu 10 Dec, before 11:00 | Submit on Devpost |
-| Fri 11 Dec | Finals pitch (top 12) |
+| Repo owner, front end, deployment | Shin ([@moririi](https://github.com/moririi)) | App front end, voice, Ride mode, navigation, Vercel |
+| AI, design | Trav | Gemini sign reading, tip structuring, briefings, visual design |
+| Database, backend, UI/UX | Jo | Supabase, trust engine wiring, scores, languages, motorcycle lots, UI/UX |
+| Engineer | Isaac | Testing and demo support |
 
 ## Data credits
 
