@@ -10,6 +10,9 @@ import { deliveryScore } from "@/lib/score";
 import { useLocalStore, withLocal } from "@/lib/local-store";
 import { canListen, listen } from "@/lib/speech";
 import { useClientValue } from "@/lib/use-client";
+import { useT } from "@/lib/lang-store";
+import { LANGS } from "@/lib/lang";
+import type { TKey } from "@/lib/i18n";
 import type { Place } from "@/lib/onemap";
 import { Chip, PageTitle, SampleBadge, ScoreBadge, SectionTitle, ToneDot, TypeTile, Verdict, typeLabel } from "./ui";
 import { IconArrow, IconMic, IconPin, IconSearch, IconStop } from "./icons";
@@ -23,7 +26,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 // Filter chips: "all", a building type, or a verdict tone. One active at a time.
 type Filter = { kind: "all" } | { kind: "type"; type: BuildingType } | { kind: "tone"; tone: Tone };
 // Verdict chips show a small dot in the verdict colour (instead of emoji).
-const FILTERS: { label: string; filter: Filter; tone?: Tone }[] = [
+const FILTERS: { label: TKey; filter: Filter; tone?: Tone }[] = [
   { label: "All", filter: { kind: "all" } },
   { label: "Condo", filter: { kind: "type", type: "condo" } },
   { label: "HDB", filter: { kind: "type", type: "hdb" } },
@@ -34,6 +37,7 @@ const FILTERS: { label: string; filter: Filter; tone?: Tone }[] = [
 const sameFilter = (a: Filter, b: Filter) => JSON.stringify(a) === JSON.stringify(b);
 
 export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
+  const { lang, t, tx } = useT();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>({ kind: "all" });
   const [listening, setListening] = useState(false);
@@ -91,11 +95,15 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
     if (listening) return stopListening.current?.();
     setError(null);
     setListening(true);
-    const { result, stop } = listen();
+    // Listens in the app language (Malay / Mandarin / Singapore English)
+    const { result, stop } = listen(LANGS[lang].listen);
     stopListening.current = stop;
     try {
       const text = await result;
-      if (text) setQ(text.replace(/[.?!]$/, ""));
+      if (text) setQ(text.replace(/[.?!。？！]$/, ""));
+      // Building names and postal codes are written in English letters and digits. If what was heard has
+      // neither (e.g. a name heard as Chinese characters), say so instead of silently matching nothing.
+      if (text && !norm(text)) setError(t("Couldn't match that. Say the building name in English or the postal code, or type it."));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't hear that");
     } finally {
@@ -107,22 +115,22 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
   return (
     <div className="flex flex-col gap-4">
       {/* Heading: big condensed title, last word in orange */}
-      <PageTitle eyebrow="Before you accept the order">
-        Where are you <span className="text-accent">delivering?</span>
+      <PageTitle eyebrow={t("Before you accept the order")}>
+        {t("Where are you")} <span className="text-accent">{t("delivering?")}</span>
       </PageTitle>
 
       {/* Search bar: magnifier, text box and round orange mic button in one pill */}
       <div className="flex h-14 items-center gap-2.5 rounded-full bg-panel pl-[18px] pr-1.5">
         <IconSearch className="h-[18px] w-[18px] text-muted" />
         <label className="sr-only" htmlFor="q">
-          Building name or postal code
+          {t("Building name or postal code")}
         </label>
         <input
           id="q"
           type="search"
           inputMode="search"
           autoComplete="off"
-          placeholder="Name, area or postal code"
+          placeholder={t("Name, area or postal code")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           className="h-full min-w-0 flex-1 bg-transparent text-base placeholder:text-muted focus:outline-none"
@@ -132,7 +140,7 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
             type="button"
             onClick={onMic}
             aria-pressed={listening}
-            aria-label={listening ? "Stop listening" : "Say the building name"}
+            aria-label={listening ? t("Stop listening") : t("Say the building name")}
             className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${
               listening ? "animate-pulse bg-bad text-bg" : "bg-accent text-accent-ink"
             }`}
@@ -143,12 +151,12 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
       </div>
       {listening && (
         <p className="-mt-2 text-sm text-bad" aria-live="polite">
-          Listening… say the building name. Tap the red button to stop.
+          {t("Listening… say the building name. Tap the red button to stop.")}
         </p>
       )}
 
       {/* Chips: Near me first, then filters. Scrolls sideways on small phones. */}
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Filters">
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label={t("Filters")}>
         <button
           type="button"
           onClick={onNearMe}
@@ -156,16 +164,16 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
           className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-panel px-4 text-xs font-semibold uppercase tracking-[0.14em] active:bg-line disabled:opacity-60"
         >
           <IconPin className="h-[15px] w-[15px] text-accent" strokeWidth={2.4} />
-          {locating ? "Finding you…" : pos ? "Update location" : "Near me"}
+          {locating ? t("Finding you…") : pos ? t("Update location") : t("Near me")}
         </button>
         {FILTERS.map(({ label, filter: f, tone }) => (
           <Chip key={label} active={sameFilter(filter, f)} onClick={() => setFilter(f)}>
             {tone && <ToneDot tone={tone} />}
-            {label}
+            {t(label)}
           </Chip>
         ))}
       </div>
-      {error && <p className="text-sm text-bad">{error}</p>}
+      {error && <p className="text-sm text-bad">{tx(error)}</p>}
 
       {/* "You're at" shortcut: orange card straight to the briefing */}
       {here && (
@@ -177,21 +185,21 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
             <IconPin className="h-[22px] w-[22px]" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-xs font-semibold uppercase tracking-[0.18em]">You&apos;re at</span>
+            <span className="block text-xs font-semibold uppercase tracking-[0.18em]">{t("You're at")}</span>
             <span className="block font-display text-2xl font-semibold uppercase leading-tight">{here.b.name}</span>
           </span>
-          <span className="rounded-full bg-bg px-3 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-accent">Briefing</span>
+          <span className="rounded-full bg-bg px-3 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t("Briefing")}</span>
         </Link>
       )}
 
       {/* Building list */}
       <div className="flex items-center justify-between">
-        <SectionTitle>{pos ? "Nearest buildings" : "Buildings"}</SectionTitle>
+        <SectionTitle>{pos ? t("Nearest buildings") : t("Buildings")}</SectionTitle>
         <Link
           href="/scores"
           className="flex h-11 items-center gap-1 text-xs font-semibold uppercase tracking-[0.14em] text-accent-soft"
         >
-          Score = rider-friendly <IconArrow className="h-4 w-4" />
+          {t("Score = rider-friendly")} <IconArrow className="h-4 w-4" />
         </Link>
       </div>
       <ul className="flex flex-col gap-3">
@@ -208,12 +216,16 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
                   {b.sample && <SampleBadge />}
                 </div>
                 <div className="text-xs uppercase tracking-[0.14em] text-muted">
-                  {[typeLabel(b.building_type), b.area, d != null && Number.isFinite(d) ? `${formatDistance(d)} away` : null]
+                  {[
+                    t(typeLabel(b.building_type)),
+                    b.area,
+                    d != null && Number.isFinite(d) ? t("{d} away", { d: formatDistance(d) }) : null,
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </div>
                 <div className="mt-1 text-sm leading-snug">
-                  <Verdict tone={v.tone} text={v.text} clamp />
+                  <Verdict verdict={v} clamp />
                 </div>
               </div>
               <ScoreBadge score={score} />
@@ -222,20 +234,20 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
         ))}
         {!results.length && (
           <li className="rounded-[26px] border border-dashed border-line p-4 text-muted">
-            {q ? <>None of our buildings match &ldquo;{q}&rdquo; yet.</> : "No buildings match this filter."}
+            {q ? t("None of our buildings match “{q}” yet.", { q }) : t("No buildings match this filter.")}
           </li>
         )}
       </ul>
 
       {/* Anywhere in Singapore: addresses from OneMap that riders haven't reported on yet */}
       {(newPlaces.length > 0 || places.state === "loading" || places.state === "error") && (
-        <section aria-label="Anywhere in Singapore" className="flex flex-col gap-3">
+        <section aria-label={t("Anywhere in Singapore")} className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between">
-            <SectionTitle>Anywhere in Singapore</SectionTitle>
-            <span className="text-xs text-muted">Addresses: OneMap, SLA</span>
+            <SectionTitle>{t("Anywhere in Singapore")}</SectionTitle>
+            <span className="text-xs text-muted">{t("Addresses: OneMap, SLA")}</span>
           </div>
-          {places.state === "loading" && !newPlaces.length && <p className="text-sm text-muted">Searching Singapore…</p>}
-          {places.state === "error" && <p className="text-sm text-bad">Address search isn&apos;t working right now.</p>}
+          {places.state === "loading" && !newPlaces.length && <p className="text-sm text-muted">{t("Searching Singapore…")}</p>}
+          {places.state === "error" && <p className="text-sm text-bad">{t("Address search isn't working right now.")}</p>}
           <ul className="flex flex-col gap-2">
             {newPlaces.map((p) => (
               <li key={p.postal}>
@@ -250,7 +262,7 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
                     <span className="block font-bold uppercase leading-tight tracking-[0.04em]">{p.name}</span>
                     <span className="block truncate text-sm text-muted">{p.address}</span>
                   </span>
-                  <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">No info yet</span>
+                  <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{t("No info yet")}</span>
                 </Link>
               </li>
             ))}

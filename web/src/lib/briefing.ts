@@ -1,4 +1,5 @@
 import type { Field, Tone } from "./types";
+import type { TKey } from "./i18n";
 import { overallTone, shortDate, type CurrentRule } from "./trust";
 
 // Template briefing: shown and spoken when the AI briefing isn't available (no key, quota used up, or still loading).
@@ -55,11 +56,17 @@ export function templateBriefing(name: string, rules: CurrentRule[]): string {
   return [`${name}.`, ...picked.map(sentence)].join(" ");
 }
 
-/** One line for the "before accepting" check, e.g. "Heads up: no riding in · guardhouse won't hold food". */
-export function verdict(rules: CurrentRule[]): { tone: ReturnType<typeof overallTone>; text: string } {
+/** The "before accepting" line, e.g. HEADS UP · No riding in · Guardhouse won't hold food. */
+export type VerdictLine = {
+  tone: Tone;
+  lead: TKey; // "Easy drop" / "Some hassle" / "Heads up", or "No info yet" (translated on screen)
+  details: string[]; // up to 2 rule texts, as riders wrote them
+};
+
+export function verdict(rules: CurrentRule[]): VerdictLine {
   const tone = overallTone(rules);
-  if (!rules.length) return { tone: "warn", text: "No info yet" };
+  if (!rules.length) return { tone: "warn", lead: "No info yet", details: [] };
   const pick = rules.filter((r) => r.value.tone === tone).slice(0, 2);
   const lead = tone === "good" ? "Easy drop" : tone === "warn" ? "Some hassle" : "Heads up";
-  return { tone, text: `${lead}: ${(pick.length ? pick : rules.slice(0, 2)).map((r) => r.value.text).join(" · ")}` };
+  return { tone, lead, details: (pick.length ? pick : rules.slice(0, 2)).map((r) => r.value.text) };
 }

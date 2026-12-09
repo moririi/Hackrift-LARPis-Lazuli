@@ -5,6 +5,8 @@ import { speak } from "@/lib/speech";
 import type { Lang } from "@/lib/lang";
 import type { LatLng } from "@/lib/types";
 import { distanceM, formatDistance } from "@/lib/geo";
+import { useT } from "@/lib/lang-store";
+import type { TKey } from "@/lib/i18n";
 import { IconScooter } from "./icons";
 
 // Speed-aware briefing (building page, /b/[id]): silent while riding, the briefing plays once you
@@ -38,7 +40,8 @@ export function RideMode({
   const [kmh, setKmh] = useState<number | null>(null);
   const [awayM, setAwayM] = useState<number | null>(null); // distance to the building, from GPS
   const [played, setPlayed] = useState(false);
-  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [gpsError, setGpsError] = useState<TKey | null>(null);
+  const { lang: uiLang, t } = useT(); // screen language; `lang` above is the briefing text's language
 
   const watchId = useRef<number | null>(null);
   const wake = useRef<WakeLock | null>(null);
@@ -82,7 +85,7 @@ export function RideMode({
     playedRef.current = false;
     sawMoving.current = false;
     // Speaking inside the tap also "unlocks" speech on iPhones, so the briefing can play later from GPS
-    speak("Ride mode on. Briefing plays when you slow down near the building.");
+    speak(t("Ride mode on. Briefing plays when you slow down near the building."), undefined, uiLang);
     await requestWakeLock();
     if (!("geolocation" in navigator)) return setGpsError("No GPS on this device. Use the demo button.");
     watchId.current = navigator.geolocation.watchPosition(
@@ -138,7 +141,7 @@ export function RideMode({
         className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-bg text-xs font-semibold uppercase tracking-[0.16em] active:bg-line"
       >
         <IconScooter className="h-5 w-5 text-accent" />
-        Start ride mode
+        {t("Start ride mode")}
       </button>
     );
   }
@@ -152,14 +155,14 @@ export function RideMode({
           <span className="relative inline-flex h-3 w-3 rounded-full bg-accent" />
         </span>
         <span className="font-semibold leading-tight">
-          {played ? "Briefing played" : "Riding: briefing plays when you slow down near the building"}
+          {played ? t("Briefing played") : t("Riding: briefing plays when you slow down near the building")}
         </span>
       </div>
       {/* One status at a time: the GPS problem if there is one, else the speed, else waiting.
           Hidden once the briefing has played: there's nothing left to wait for. */}
       {!played && (
         <p className={`mt-1 text-sm ${gpsError ? "text-warn" : "text-muted"}`}>
-          {gpsError ?? rideStatus(kmh, awayM)}
+          {gpsError ? t(gpsError) : rideStatus(kmh, awayM, t)}
         </p>
       )}
       {demo && !played && (
@@ -168,7 +171,7 @@ export function RideMode({
           onClick={play}
           className="mt-3 h-11 w-full rounded-full border border-dashed border-accent/60 text-sm font-medium text-accent-soft"
         >
-          Demo: simulate slowing down
+          {t("Demo: simulate slowing down")}
         </button>
       )}
       {/* Full-width so it's easy to hit with gloves */}
@@ -177,16 +180,16 @@ export function RideMode({
         onClick={stop}
         className="mt-2 h-11 w-full rounded-full bg-panel text-xs font-semibold uppercase tracking-[0.16em] active:bg-line"
       >
-        End ride
+        {t("End ride")}
       </button>
     </div>
   );
 }
 
 /** The grey line under "Riding…": speed and how far the building is, e.g. "32 km/h · 1.2 km away". */
-function rideStatus(kmh: number | null, awayM: number | null) {
+function rideStatus(kmh: number | null, awayM: number | null, t: (k: TKey, vars?: { d: string }) => string) {
   const parts: string[] = [];
   if (kmh != null) parts.push(`${Math.round(kmh)} km/h`);
-  if (awayM != null) parts.push(awayM <= NEAR_M ? "near the building" : `${formatDistance(awayM)} away`);
-  return parts.length ? parts.join(" · ") : "Waiting for GPS…";
+  if (awayM != null) parts.push(awayM <= NEAR_M ? t("near the building") : t("{d} away", { d: formatDistance(awayM) }));
+  return parts.length ? parts.join(" · ") : t("Waiting for GPS…");
 }

@@ -1,9 +1,11 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { isLang, LANGS, type Lang } from "./lang";
+import { tr, trMaybe, type TKey, type Vars } from "./i18n";
 
-// The briefing language this phone picked, kept in localStorage so it sticks between visits.
+// The language this phone picked (header picker), kept in localStorage so it sticks between visits.
+// Used for the screen text, the spoken briefing and voice search.
 
 const KEY = "rider-copilot:lang";
 const listeners = new Set<() => void>();
@@ -36,6 +38,24 @@ export function useLang(): [Lang, (l: Lang) => void] {
     listeners.forEach((fn) => fn());
   };
   return [lang, set];
+}
+
+/**
+ * React hook for screen text in the picked language: t("Play briefing"), t("seen {date}", { date }).
+ * The English text is the key (see lib/i18n.ts). `tx` is for messages that may not be in the
+ * dictionary (errors from other files): translated when known, otherwise shown as they are.
+ */
+export function useT() {
+  const [lang, setLang] = useLang();
+  // Same functions until the language changes, so they're safe in useMemo / useEffect dependencies
+  const { t, tx } = useMemo(
+    () => ({
+      t: (key: TKey, vars?: Vars) => tr(lang, key, vars),
+      tx: (text: string) => trMaybe(lang, text),
+    }),
+    [lang],
+  );
+  return { lang, setLang, t, tx };
 }
 
 // ---- Is there a speech voice for this language on this phone? ----

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { LatLng } from "@/lib/types";
 import type { MotoLot } from "@/lib/moto-lots";
 import { formatDistance, googleMapsUrl, wazeUrl } from "@/lib/geo";
+import { useT } from "@/lib/lang-store";
 import { IconScooter } from "./icons";
 
 // Building page: nearest HDB carparks with empty motorcycle lots right now (live from data.gov.sg).
@@ -23,6 +24,7 @@ function hhmm(iso: string) {
 }
 
 export function MotoLots({ at }: { at: LatLng }) {
+  const { t, tx } = useT();
   const [state, setState] = useState<State>({ status: "loading" });
 
   useEffect(() => {
@@ -45,15 +47,15 @@ export function MotoLots({ at }: { at: LatLng }) {
       <div className="flex items-baseline justify-between gap-2">
         <h2 id="moto-h" className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.2em]">
           <IconScooter className="h-[18px] w-[18px] text-accent" />
-          Moto lots with space
+          {t("Moto lots with space")}
         </h2>
-        <span className="shrink-0 text-xs text-muted">HDB · live</span>
+        <span className="shrink-0 text-xs text-muted">{t("HDB · live")}</span>
       </div>
 
-      {state.status === "loading" && <p className="animate-pulse text-sm text-muted">Checking HDB carparks…</p>}
-      {state.status === "error" && <p className="text-sm text-warn">{state.message}</p>}
+      {state.status === "loading" && <p className="animate-pulse text-sm text-muted">{t("Checking HDB carparks…")}</p>}
+      {state.status === "error" && <p className="text-sm text-warn">{tx(state.message)}</p>}
       {state.status === "ok" && !state.lots.length && (
-        <p className="text-sm text-muted">No HDB carpark with open motorcycle lots within 1.5 km.</p>
+        <p className="text-sm text-muted">{t("No HDB carpark with open motorcycle lots within 1.5 km.")}</p>
       )}
 
       {state.status === "ok" && state.lots.length > 0 && (
@@ -68,7 +70,11 @@ export function MotoLots({ at }: { at: LatLng }) {
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold leading-tight">{tidy(lot.address)}</p>
                   <p className="text-sm text-muted">
-                    {lot.free} of {lot.total} open · {formatDistance(lot.distance)} away · updated {hhmm(lot.updated)}
+                    {[
+                      t("{free} of {total} open", { free: lot.free, total: lot.total }),
+                      t("{d} away", { d: formatDistance(lot.distance) }),
+                      t("updated {time}", { time: hhmm(lot.updated) }),
+                    ].join(" · ")}
                   </p>
                 </div>
               </div>
@@ -94,7 +100,7 @@ export function MotoLots({ at }: { at: LatLng }) {
           ))}
         </ul>
       )}
-      <p className="text-xs text-muted">Source: data.gov.sg carpark availability (HDB carparks only).</p>
+      <p className="text-xs text-muted">{t("Source: data.gov.sg carpark availability (HDB carparks only).")}</p>
     </section>
   );
 }

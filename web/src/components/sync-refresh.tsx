@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { onSynced } from "@/lib/local-store";
+import { useT } from "@/lib/lang-store";
 
 // Mounted once in the root layout (every page).
 // After a tip, sign result or vote reaches the database, reload the server data
@@ -10,6 +11,7 @@ import { onSynced } from "@/lib/local-store";
 // If a save fails, show a short notice: the change is still kept on this phone.
 export function SyncRefresh() {
   const router = useRouter();
+  const { t } = useT();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(
@@ -39,7 +41,7 @@ export function SyncRefresh() {
       role="status"
       className="fixed inset-x-0 top-16 z-50 mx-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-bad bg-panel px-4 py-3 text-sm text-bad shadow-lg"
     >
-      Couldn&apos;t reach the shared database. Saved on this phone only.
+      {t("Couldn't reach the shared database. Saved on this phone only.")}
       <span className="mt-1 block text-xs text-muted">{error}</span>
     </div>
   );

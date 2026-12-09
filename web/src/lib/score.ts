@@ -1,5 +1,6 @@
 import type { Field, Tone } from "./types";
 import type { CurrentRule } from "./trust";
+import type { TKey } from "./i18n";
 
 // Delivery-Friendly Score: how well a building does on our delivery checklist (what riders need
 // at the door: parking, grace period, ride-in, lifts, drop-off, posted rules),
@@ -11,7 +12,7 @@ import type { CurrentRule } from "./trust";
 
 export type ChecklistItem = {
   key: string;
-  label: string; // shown on the building page
+  label: TKey; // shown on the building page (English; translated with t())
   tone: Tone | null; // null = no report yet
 };
 
@@ -24,7 +25,7 @@ export type DeliveryScore = {
 };
 
 // Our delivery checklist. Each item reads the first field that has a rule.
-const CHECKLIST: { key: string; label: string; fields: Field[] }[] = [
+const CHECKLIST: { key: string; label: TKey; fields: Field[] }[] = [
   { key: "bay", label: "Rider parking / delivery bay", fields: ["parking"] },
   { key: "grace", label: "Grace period (15 min+)", fields: ["grace_period"] },
   { key: "ride_in", label: "Riders can ride in", fields: ["ride_in"] },
@@ -56,7 +57,7 @@ export function deliveryScore(rules: CurrentRule[]): DeliveryScore {
 /** Short word for the score band, shown next to the number. */
 // Words differ from the verdict line ("Easy drop / Some hassle / Heads up"): the score is an average,
 // the verdict is the worst single rule, so the same word for both would contradict on screen.
-export const BAND_LABEL: Record<Tone, string> = {
+export const BAND_LABEL: Record<Tone, TKey> = {
   good: "Rider-friendly",
   warn: "Mixed",
   bad: "Rider-unfriendly",

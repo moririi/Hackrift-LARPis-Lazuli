@@ -29,7 +29,19 @@ function ai() {
   return client;
 }
 
-export class AiError extends Error {}
+/**
+ * Why the AI failed. The API routes send this to the phone, which shows a friendly message in the
+ * rider's language and offers to type the rule instead (never Google's raw error text).
+ */
+export type AiErrorCode = "key" | "model" | "quota" | "busy" | "blocked" | "garbled" | "failed";
+
+export class AiError extends Error {
+  code: AiErrorCode;
+  constructor(message: string, code: AiErrorCode = "failed") {
+    super(message); // detailed message: for the server log and the API response, not shown to riders
+    this.code = code;
+  }
+}
 
 export function inline(data: ArrayBuffer, mimeType: string): Part {
   return { inlineData: { data: Buffer.from(data).toString("base64"), mimeType } };
@@ -122,11 +134,11 @@ export async function geminiJson<T>({
     } catch (e) {
       lastError = errText(e);
       console.error(`[gemini] ${model} failed:`, lastError.slice(0, 500));
-      if (KEY_REJECTED.test(lastError)) throw new AiError("The AI key was rejected. Check GEMINI_API_KEY.");
+      if (KEY_REJECTED.test(lastError)) throw new AiError("The AI key was rejected. Check GEMINI_API_KEY.", "key");
       if (!MISSING.test(lastError)) allMissing = false;
       if (QUOTA.test(lastError)) quotaHit = true;
       if (!BUSY.test(lastError) && !MISSING.test(lastError)) {
-        throw new AiError(`The AI request failed (${short(lastError)}). Try again.`);
+        throw new AiError(`The AI request failed (${short(lastError)}). Try again.`, "failed");
       }
       // busy / rate-limited / unknown model: try the next one
     }
@@ -134,20 +146,21 @@ export async function geminiJson<T>({
 
   if (text === undefined) {
     if (lastError && allMissing) {
-      throw new AiError(`AI model "${GEMINI_MODEL}" not found. Set GEMINI_MODEL (run npm run ai:check).`);
+      throw new AiError(`AI model "${GEMINI_MODEL}" not found. Set GEMINI_MODEL (run npm run ai:check).`, "model");
     }
     if (quotaHit) {
       throw new AiError(
         `The AI's usage limit is used up for now (Google quota: ${short(lastError)}). Wait a minute and try again; if it keeps happening, the daily free limit is reached.`,
+        "quota",
       );
     }
-    throw new AiError(`The AI is very busy right now (${short(lastError)}). Try again in a minute, or type the tip.`);
+    throw new AiError(`The AI is very busy right now (${short(lastError)}). Try again in a minute, or type the tip.`, "busy");
   }
-  if (!text) throw new AiError("The AI returned nothing (the photo or audio may have been blocked). Try again.");
+  if (!text) throw new AiError("The AI returned nothing (the photo or audio may have been blocked). Try again.", "blocked");
   try {
     return JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")) as T;
   } catch {
     console.error("[gemini] not JSON:", text.slice(0, 300));
-    throw new AiError("The AI answer was garbled. Try again.");
+    throw new AiError("The AI answer was garbled. Try again.", "garbled");
   }
 }

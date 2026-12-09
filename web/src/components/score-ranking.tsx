@@ -6,6 +6,7 @@ import type { BuildingWithClaims } from "@/lib/types";
 import { currentRules } from "@/lib/trust";
 import { BAND_LABEL, deliveryScore } from "@/lib/score";
 import { useLocalStore, withLocal } from "@/lib/local-store";
+import { useT } from "@/lib/lang-store";
 import { BackPill, PageTitle, SampleBadge, ScoreBadge, TONE_BG, TONE_TEXT, TypeTile, typeLabel } from "./ui";
 
 // Ranking list for /scores. Runs in the browser so this phone's own tips and votes count too,
@@ -13,6 +14,7 @@ import { BackPill, PageTitle, SampleBadge, ScoreBadge, TONE_BG, TONE_TEXT, TypeT
 
 export function ScoreRanking({ buildings }: { buildings: BuildingWithClaims[] }) {
   const store = useLocalStore();
+  const { t } = useT();
 
   // Score every building, then sort: highest score first, buildings without a score last
   const ranked = useMemo(
@@ -27,11 +29,11 @@ export function ScoreRanking({ buildings }: { buildings: BuildingWithClaims[] })
 
   return (
     <div className="flex flex-col gap-4">
-      <BackPill href="/">Search</BackPill>
+      <BackPill href="/">{t("Search")}</BackPill>
 
       {/* Heading + summary card */}
-      <PageTitle eyebrow="Based on rider reports">
-        Delivery-Friendly <span className="text-accent">Scores</span>
+      <PageTitle eyebrow={t("Based on rider reports")}>
+        {t("Delivery-Friendly")} <span className="text-accent">{t("scores")}</span>
       </PageTitle>
       <section className="rounded-[28px] bg-panel p-[18px]">
         <div>
@@ -39,11 +41,9 @@ export function ScoreRanking({ buildings }: { buildings: BuildingWithClaims[] })
             {friendly}
             <span className="text-3xl text-muted"> / {scored.length}</span>
           </p>
-          <p className="mt-2 text-xs font-semibold uppercase tracking-[0.16em]">Scored buildings are rider-friendly (70+)</p>
+          <p className="mt-2 text-xs font-semibold uppercase tracking-[0.16em]">{t("Scored buildings are rider-friendly (70+)")}</p>
           <p className="mt-2 text-sm text-muted">
-            Each building is checked against our delivery checklist: rider parking, a 15-minute grace period,
-            ride-in access, lift access, lockers or easy drop-off, and posted rules. Good = full marks, a hassle = half,
-            a blocker = none. Checks with no report yet are left out.
+            {t("Each building is checked against our delivery checklist: rider parking, a 15-minute grace period, ride-in access, lift access, lockers or easy drop-off, and posted rules. Good = full marks, a hassle = half, a blocker = none. Checks with no report yet are left out.")}
           </p>
         </div>
       </section>
@@ -62,18 +62,18 @@ export function ScoreRanking({ buildings }: { buildings: BuildingWithClaims[] })
                   <span className="font-bold uppercase leading-tight tracking-[0.04em]">{b.name}</span>
                   {b.sample && <SampleBadge />}
                 </div>
-                <div className="text-xs uppercase tracking-[0.14em] text-muted">{[typeLabel(b.building_type), b.area].filter(Boolean).join(" · ")}</div>
+                <div className="text-xs uppercase tracking-[0.14em] text-muted">{[t(typeLabel(b.building_type)), b.area].filter(Boolean).join(" · ")}</div>
                 {score.band ? (
-                  <div className={`text-sm font-semibold ${TONE_TEXT[score.band]}`}>{BAND_LABEL[score.band]}</div>
+                  <div className={`text-sm font-semibold ${TONE_TEXT[score.band]}`}>{t(BAND_LABEL[score.band])}</div>
                 ) : (
-                  <div className="text-sm text-muted">Not enough reports yet</div>
+                  <div className="text-sm text-muted">{t("Not enough reports yet")}</div>
                 )}
                 {/* One dot per checklist item: coloured = reported, hollow = no report yet */}
-                <div className="mt-1.5 flex gap-1" aria-label={`${score.known} of ${score.total} checks reported`}>
+                <div className="mt-1.5 flex gap-1" aria-label={t("{known} of {total} checks reported", { known: score.known, total: score.total })}>
                   {score.items.map((it) => (
                     <span
                       key={it.key}
-                      title={it.label}
+                      title={t(it.label)}
                       className={`h-1.5 flex-1 rounded-full ${it.tone ? TONE_BG[it.tone] : "bg-line"}`}
                     />
                   ))}

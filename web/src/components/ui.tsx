@@ -1,8 +1,13 @@
+"use client";
+
 import type { ComponentType, ReactNode } from "react";
 import Link from "next/link";
 import type { BuildingType, Field, SourceType, Tone } from "@/lib/types";
 import { SOURCE_LABEL } from "@/lib/trust";
 import type { DeliveryScore } from "@/lib/score";
+import type { VerdictLine } from "@/lib/briefing";
+import type { TKey } from "@/lib/i18n";
+import { useT } from "@/lib/lang-store";
 import {
   IconBack,
   IconBag,
@@ -22,7 +27,8 @@ import {
   IconSteps,
 } from "./icons";
 
-// Small shared building blocks used across pages.
+// Small shared building blocks used across pages. Client components, so they can show text
+// in the language picked in the header (useT).
 
 /** Text colour per tone (good / hassle / blocker). */
 export const TONE_TEXT: Record<Tone, string> = {
@@ -44,22 +50,27 @@ export function ToneDot({ tone = "warn" }: { tone?: Tone }) {
 }
 
 /**
- * Verdict line, e.g. "Some hassle: Park opposite Block A".
+ * Verdict line, e.g. "SOME HASSLE · Park opposite Block A".
  * Used on: home list (/), building page (/b/[id]).
- * The lead ("SOME HASSLE") is in the tone colour; the details stay light grey so they're easy to read.
+ * The lead ("SOME HASSLE") is in the tone colour and the app language; the rule texts stay light grey
+ * so they're easy to read. With no rules, just the lead ("No info yet").
  */
-export function Verdict({ tone, text, clamp }: { tone: Tone; text: string; clamp?: boolean }) {
-  const i = text.indexOf(": ");
-  const lead = i > 0 ? text.slice(0, i) : null;
-  const rest = i > 0 ? text.slice(i + 2) : text;
+export function Verdict({ verdict: v, clamp }: { verdict: VerdictLine; clamp?: boolean }) {
+  const { t } = useT();
   return (
     <span className="flex items-start gap-2">
       <span className="mt-[0.45em]">
-        <ToneDot tone={tone} />
+        <ToneDot tone={v.tone} />
       </span>
       <span className={clamp ? "line-clamp-2" : ""}>
-        {lead && <strong className={`font-bold uppercase tracking-wide ${TONE_TEXT[tone]}`}>{lead} · </strong>}
-        <span className="text-ink/85">{rest}</span>
+        {v.details.length ? (
+          <>
+            <strong className={`font-bold uppercase tracking-wide ${TONE_TEXT[v.tone]}`}>{t(v.lead)} · </strong>
+            <span className="text-ink/85">{v.details.join(" · ")}</span>
+          </>
+        ) : (
+          <span className="text-ink/85">{t(v.lead)}</span>
+        )}
       </span>
     </span>
   );
@@ -74,21 +85,23 @@ const SOURCE_STYLE: Record<SourceType, string> = {
 };
 
 export function SourceBadge({ source }: { source: SourceType }) {
+  const { t } = useT();
   return (
     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${SOURCE_STYLE[source]}`}>
-      {SOURCE_LABEL[source]}
+      {t(SOURCE_LABEL[source])}
     </span>
   );
 }
 
 /** "Sample" label on made-up demo buildings, so they're never passed off as real. */
 export function SampleBadge() {
+  const { t } = useT();
   return (
     <span
-      title="Made-up demo building"
+      title={t("Made-up demo building")}
       className="rounded-full border border-dashed border-muted/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted"
     >
-      Sample
+      {t("Sample")}
     </span>
   );
 }
@@ -133,10 +146,12 @@ export function BackPill({ href, children }: { href: string; children: ReactNode
   );
 }
 
-export function MockNotice({ what }: { what: string }) {
+/** Shown on the tip and sign pages when there's no AI key and the answer is a fixed example. */
+export function MockNotice({ what }: { what: TKey }) {
+  const { t } = useT();
   return (
     <p className="rounded-2xl border border-dashed border-warn/50 bg-warn/10 px-3 py-2 text-sm text-warn">
-      Mock AI result. {what} The AI teammate replaces the mock in the API route with Gemini.
+      {t("Mock AI result.")} {t(what)} {t("Add a Gemini key on the server for real AI answers.")}
     </p>
   );
 }
@@ -145,7 +160,7 @@ export function MockNotice({ what }: { what: string }) {
 // Building type tile: round black tile with an orange line icon (we have no building photos)
 // Used on: home list (/), /scores, building page header (/b/[id])
 // ---------------------------------------------------------------
-const TYPE_ICON: Record<BuildingType, { Icon: ComponentType<{ className?: string }>; label: string }> = {
+const TYPE_ICON: Record<BuildingType, { Icon: ComponentType<{ className?: string }>; label: TKey }> = {
   condo: { Icon: IconCondo, label: "Condo" },
   hdb: { Icon: IconBlock, label: "HDB" },
   office: { Icon: IconOffice, label: "Office" },
@@ -153,8 +168,9 @@ const TYPE_ICON: Record<BuildingType, { Icon: ComponentType<{ className?: string
   other: { Icon: IconPin, label: "Building" },
 };
 
-export function typeLabel(t: BuildingType) {
-  return TYPE_ICON[t].label;
+/** "Condo", "HDB"... in English: show it with t(typeLabel(type)). */
+export function typeLabel(type: BuildingType): TKey {
+  return TYPE_ICON[type].label;
 }
 
 export function TypeTile({ type }: { type: BuildingType }) {
@@ -172,10 +188,11 @@ export function TypeTile({ type }: { type: BuildingType }) {
 // ScoreRing: big orange ring that fills up to the score. Used on: building page header (/b/[id]).
 // ---------------------------------------------------------------
 export function ScoreBadge({ score }: { score: DeliveryScore }) {
+  const { t } = useT();
   if (score.score == null) {
     return (
       <span
-        title="Not enough rider reports for a Delivery-Friendly Score yet"
+        title={t("Not enough rider reports for a Delivery-Friendly Score yet")}
         className="grid h-10 min-w-12 shrink-0 place-items-center rounded-2xl border border-dashed border-line px-3 font-display text-xl text-muted"
       >
         ?
@@ -184,7 +201,7 @@ export function ScoreBadge({ score }: { score: DeliveryScore }) {
   }
   return (
     <span
-      title={`Delivery-Friendly Score ${score.score} of 100, based on rider reports`}
+      title={t("Delivery-Friendly Score {n} of 100, based on rider reports", { n: score.score })}
       className={`grid h-10 min-w-12 shrink-0 place-items-center rounded-2xl bg-bg px-3 font-display text-[1.4rem] font-semibold ${TONE_TEXT[score.band!]}`}
     >
       {score.score}
@@ -193,18 +210,23 @@ export function ScoreBadge({ score }: { score: DeliveryScore }) {
 }
 
 export function ScoreRing({ score, inside = "bg-panel" }: { score: DeliveryScore; inside?: string }) {
+  const { t } = useT();
   const pct = score.score ?? 0;
   return (
     <span
       role="img"
-      aria-label={score.score != null ? `Delivery-Friendly Score ${score.score} of 100` : "No Delivery-Friendly Score yet"}
+      aria-label={
+        score.score != null
+          ? t("Delivery-Friendly Score {n} of 100", { n: score.score })
+          : t("No Delivery-Friendly Score yet")
+      }
       className="grid h-20 w-20 shrink-0 place-items-center rounded-full"
       // Orange part = the score, grey part = what's missing
       style={{ background: `conic-gradient(var(--color-accent) 0 ${pct}%, #2e2e2e ${pct}% 100%)` }}
     >
       <span className={`flex h-16 w-16 flex-col items-center justify-center rounded-full leading-none ${inside}`}>
         <span className="font-display text-[1.75rem] font-semibold">{score.score ?? "?"}</span>
-        <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-muted">Score</span>
+        <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-muted">{t("Score")}</span>
       </span>
     </span>
   );

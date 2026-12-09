@@ -11,7 +11,8 @@ import { resetLocal, useLocalStore, vote, withLocal } from "@/lib/local-store";
 import { canSpeak, speak, stopSpeaking } from "@/lib/speech";
 import { useClientValue } from "@/lib/use-client";
 import { LANGS, type Lang } from "@/lib/lang";
-import { useHasVoice, useLang } from "@/lib/lang-store";
+import { useHasVoice, useT } from "@/lib/lang-store";
+import type { TKey } from "@/lib/i18n";
 import { BuildingMap, mapPins, type Pin } from "./building-map";
 import { MessageCustomer } from "./message-customer";
 import { MotoLots } from "./moto-lots";
@@ -41,7 +42,8 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
     [building, store],
   );
   const score = useMemo(() => deliveryScore(rules), [rules]);
-  const pins = useMemo(() => mapPins(building, rules), [building, rules]);
+  const { lang, t } = useT(); // app language (header picker): screen text and the briefing
+  const pins = useMemo(() => mapPins(building, rules, t), [building, rules, t]);
   // Where ride mode counts as "arrived": the building and any rule with a spot (rider parking, gate...)
   const rideTargets = useMemo(
     () => [building.location, ...rules.map((r) => r.value.location)].filter((p): p is LatLng => !!p),
@@ -50,14 +52,17 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
   const message = useMemo(() => customerMessage(building.name, rules), [building.name, rules]);
   const v = verdict(rules);
   const template = templateBriefing(building.name, rules);
-  const [lang, setLang] = useLang(); // briefing language picked on this phone
   const ai = useAiBriefing(building.name, rules, lang);
   const aiBriefing = ai.text;
   const briefing = aiBriefing ?? template;
   // The template is English, so it's read in English even when another language is picked
   const briefingLang: Lang = aiBriefing ? lang : "en";
   const voiceOk = useHasVoice(briefingLang);
-  const [speaking, setSpeaking] = useState(false);
+  // Which briefing text is being read out. Comparing it with the current text means a language
+  // change (new text) shows "Play" again by itself; the header picker also stops the voice.
+  const [speakingText, setSpeakingText] = useState<string | null>(null);
+  const speaking = speakingText === briefing;
+  const setSpeaking = (on: boolean) => setSpeakingText(on ? briefing : null);
   const speechOk = useClientValue(canSpeak, true);
   const added = store.claims.filter((c) => c.building_id === building.id).length;
 
@@ -77,14 +82,14 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <BackPill href="/">All buildings</BackPill>
+      <BackPill href="/">{t("All buildings")}</BackPill>
 
       {/* Header card: who, the score ring, the verdict, and the spoken briefing (Mission + Treat design) */}
       <section className="flex flex-col gap-4 rounded-[30px] bg-panel p-[18px]">
           <div className="flex items-center gap-3.5">
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted">
-                {[typeLabel(building.building_type), building.area, building.postal_code].filter(Boolean).join(" · ")}
+                {[t(typeLabel(building.building_type)), building.area, building.postal_code].filter(Boolean).join(" · ")}
               </p>
               <h1 className="mt-1 font-display text-[2.4rem] font-semibold uppercase leading-[0.95]">{building.name}</h1>
               {building.sample && (
@@ -100,32 +105,8 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
 
           {/* One-line verdict, coloured by the worst rule */}
           <p className="rounded-[20px] bg-bg px-3.5 py-3 text-[15px] leading-snug">
-            <Verdict tone={v.tone} text={v.text} />
+            <Verdict verdict={v} />
           </p>
-
-          {/* Briefing language switch: English / Malay / Mandarin */}
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Briefing</span>
-            <div role="group" aria-label="Briefing language" className="flex flex-1 gap-1.5">
-              {(Object.keys(LANGS) as Lang[]).map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  aria-pressed={lang === l}
-                  onClick={() => {
-                    stopSpeaking();
-                    setSpeaking(false);
-                    setLang(l);
-                  }}
-                  className={`h-11 flex-1 rounded-full text-xs font-semibold uppercase tracking-[0.1em] ${
-                    lang === l ? "bg-ink text-bg" : "bg-bg text-ink active:bg-line"
-                  }`}
-                >
-                  {LANGS[l].short}
-                </button>
-              ))}
-            </div>
-          </div>
 
           {/* Spoken briefing */}
           <button
@@ -138,30 +119,28 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
             <span aria-hidden className="grid h-7 w-7 place-items-center rounded-full bg-bg text-accent">
               {speaking ? <IconStop className="h-3 w-3" /> : <IconPlay className="h-[11px] w-[11px]" />}
             </span>
-            {speaking ? "Stop" : "Play briefing"}
+            {speaking ? t("Stop") : t("Play briefing")}
           </button>
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-accent-soft">
-              {aiBriefing ? `AI briefing · ${LANGS[lang].name}` : "Briefing"}
+              {aiBriefing ? `${t("AI briefing")} · ${LANGS[lang].name}` : t("Briefing")}
             </p>
             <p className="mt-1 text-[17px] leading-normal text-ink/90" aria-live="polite">
               {briefing}
             </p>
           </div>
-          {/* Picked Malay/Mandarin but only the English template is available */}
+          {/* Picked Malay/Mandarin but only the English template is available (the rules are stored in English) */}
           {lang !== "en" && !aiBriefing && (
             <p className="text-sm text-warn">
               {ai.settled
-                ? `${LANGS[lang].name} briefing needs the AI, which isn't available right now. Showing English.`
-                : `Writing the ${LANGS[lang].name} briefing…`}
+                ? t("The briefing in this language needs the AI, which isn't available right now. Showing English.")
+                : t("Writing the briefing in this language…")}
             </p>
           )}
           {speechOk && !voiceOk && (
-            <p className="text-sm text-warn">
-              This phone has no {LANGS[briefingLang].name} voice. It may read with another voice; the text above is correct.
-            </p>
+            <p className="text-sm text-warn">{t("This phone has no {lang} voice. It may read with another voice; the text above is correct.", { lang: LANGS[briefingLang].name })}</p>
           )}
-          {!speechOk && <p className="text-sm text-bad">This browser can&apos;t speak. Read the text above.</p>}
+          {!speechOk && <p className="text-sm text-bad">{t("This browser can't speak. Read the text above.")}</p>}
           <RideMode briefing={briefing} lang={briefingLang} targets={rideTargets} onSpeaking={setSpeaking} />
       </section>
 
@@ -176,7 +155,7 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
             {pins.map((p) => (
               <span key={p.kind}>
                 <span aria-hidden className={`mr-1.5 inline-block h-2.5 w-2.5 rounded-full ${LEGEND_DOT[p.kind]}`} />
-                {p.kind === "building" ? "Building" : p.label}
+                {p.kind === "building" ? t("Building") : p.label}
               </span>
             ))}
           </p>
@@ -184,7 +163,7 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
         <Navigate building={building} rules={rules} />
       </Panel>
 
-      {/* Live free motorcycle lots at nearby HDB carparks */}
+      {/* Live open motorcycle lots at nearby HDB carparks */}
       {building.location && (
         <Panel>
           <MotoLots at={building.location} />
@@ -193,8 +172,8 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
 
       {/* Rules */}
       <div className="flex items-baseline justify-between pt-1">
-        <SectionTitle>Rules</SectionTitle>
-        <span className="text-xs text-muted">Source · last seen · confidence</span>
+        <SectionTitle>{t("Rules")}</SectionTitle>
+        <span className="text-xs text-muted">{t("Source · last seen · confidence")}</span>
       </div>
       <ul className="flex flex-col gap-3">
         {rules.map((r) => (
@@ -202,7 +181,7 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
         ))}
         {!rules.length && (
           <li className="rounded-[26px] border border-dashed border-line p-4 text-muted">
-            Nothing known yet. Be the first: add a tip after your drop-off.
+            {t("Nothing known yet. Be the first: add a tip after your drop-off.")}
           </li>
         )}
       </ul>
@@ -212,12 +191,12 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
           type="button"
           onClick={() =>
             // With the shared database: this phone's votes are removed there too; shared rules stay
-            confirm("Remove the rules and votes added on this phone? Rules already shared with other riders stay.") &&
+            confirm(t("Remove the rules and votes added on this phone? Rules already shared with other riders stay.")) &&
             resetLocal()
           }
           className="self-start text-sm text-muted underline"
         >
-          Reset demo changes on this phone
+          {t("Reset demo changes on this phone")}
         </button>
       )}
 
@@ -228,11 +207,11 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
         <div className="mx-auto flex max-w-md gap-2.5 px-4 py-3">
           <Link
             href={`/b/${building.id}/snap`}
-            aria-label="Snap a sign"
+            aria-label={t("Snap a sign")}
             className="flex h-14 w-24 shrink-0 items-center justify-center gap-1.5 rounded-full bg-panel text-xs font-bold uppercase tracking-[0.16em] active:bg-line"
           >
             <IconCamera className="h-4 w-4" />
-            Sign
+            {t("Sign")}
           </Link>
           <Link
             href={`/b/${building.id}/tip`}
@@ -240,9 +219,9 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
           >
             <IconMic className="h-[18px] w-[18px]" strokeWidth={2.2} />
             <span className="flex flex-col items-start leading-tight">
-              <span className="text-sm font-bold uppercase tracking-[0.18em]">Add a tip</span>
+              <span className="text-sm font-bold uppercase tracking-[0.18em]">{t("Add a tip")}</span>
               {/* #262626 on orange: dark enough to pass contrast at this small size */}
-              <span className="text-xs font-medium text-[#262626]">After drop-off · 5 seconds</span>
+              <span className="text-xs font-medium text-[#262626]">{t("After drop-off · 5 seconds")}</span>
             </span>
           </Link>
         </div>
@@ -262,6 +241,8 @@ const LEGEND_DOT: Record<Pin["kind"], string> = {
 // Delivery-Friendly Score details: band pill + "5 of 6 checks known", tap to open the checklist.
 // The number itself is in the ScoreRing next to the building name.
 function ScoreBar({ score }: { score: DeliveryScore }) {
+  const { t } = useT();
+  const knownText = t("{known} of {total} checks known", { known: score.known, total: score.total });
   return (
     <details className="group">
       {/* One row, never wraps: the grey text shrinks onto two lines instead, so the chevron stays on the right */}
@@ -269,19 +250,19 @@ function ScoreBar({ score }: { score: DeliveryScore }) {
         {score.band ? (
           <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-bg px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em]">
             <ToneDot tone={score.band} />
-            <span className={TONE_TEXT[score.band]}>{BAND_LABEL[score.band]}</span>
+            <span className={TONE_TEXT[score.band]}>{t(BAND_LABEL[score.band])}</span>
           </span>
         ) : (
-          <span className="shrink-0 rounded-full bg-bg px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-muted">No score yet</span>
+          <span className="shrink-0 rounded-full bg-bg px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-muted">{t("No score yet")}</span>
         )}
         <span className="min-w-0 flex-1 text-sm leading-tight text-muted">
-          {score.score != null ? `${score.known} of ${score.total} checks known` : "Not enough rider reports yet"}
+          {score.score != null ? knownText : t("Not enough rider reports yet")}
         </span>
         <IconChevronDown className="h-5 w-5 text-muted transition-transform group-open:rotate-180" />
       </summary>
       {/* Our delivery checklist (lib/score.ts) */}
       <ul className="mt-2 flex flex-col gap-2 rounded-[20px] bg-bg p-3.5 text-sm">
-        <li className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Delivery-Friendly Score</li>
+        <li className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{t("Delivery-Friendly Score")}</li>
         {score.score != null && (
           <li className="h-1.5 overflow-hidden rounded-full bg-line">
             <span className={`block h-full rounded-full ${TONE_BG[score.band!]}`} style={{ width: `${score.score}%` }} />
@@ -290,16 +271,16 @@ function ScoreBar({ score }: { score: DeliveryScore }) {
         {score.items.map((i) => (
           <li key={i.key} className="flex items-center gap-2">
             {i.tone ? <ToneDot tone={i.tone} /> : <span aria-hidden className="h-2 w-2 rounded-full border border-muted" />}
-            <span className={i.tone ? "" : "text-muted"}>{i.label}</span>
-            {!i.tone && <span className="ml-auto text-xs text-muted">no report</span>}
+            <span className={i.tone ? "" : "text-muted"}>{t(i.label)}</span>
+            {!i.tone && <span className="ml-auto text-xs text-muted">{t("no report")}</span>}
           </li>
         ))}
         <li className="pt-1 text-xs text-muted">
-          Based on rider reports · {score.known} of {score.total} checks known
+          {t("Based on rider reports")} · {knownText}
         </li>
         <li>
           <Link href="/scores" className="flex h-11 items-center gap-1 text-xs font-semibold uppercase tracking-[0.14em] text-accent-soft">
-            See all buildings ranked <IconArrow className="h-4 w-4" />
+            {t("See all buildings ranked")} <IconArrow className="h-4 w-4" />
           </Link>
         </li>
       </ul>
@@ -307,25 +288,39 @@ function ScoreBar({ score }: { score: DeliveryScore }) {
   );
 }
 
-const CONF_TEXT = { high: "High confidence", medium: "Medium confidence", low: "Unconfirmed" } as const;
+const CONF_TEXT: Record<CurrentRule["confidenceLevel"], TKey> = {
+  high: "High confidence",
+  medium: "Medium confidence",
+  low: "Unconfirmed",
+};
 
-// One rule: icon + field name, the rule text in its tone colour, what it was before, source/date/confidence, votes
+/** Same words, ignoring case, spaces and full stops: then "Rider said" would only repeat the rule. */
+const sameWords = (a: string, b: string) => a.toLowerCase().replace(/[\s.]+/g, "") === b.toLowerCase().replace(/[\s.]+/g, "");
+
+// One rule: icon + field name, the rule text in its tone colour, what it was before, source/date/confidence, votes.
+// The rule text is shown as riders wrote it (not translated); everything around it is in the app language.
 function RuleCard({ rule: r, myVote }: { rule: CurrentRule; myVote?: 1 | -1 }) {
+  const { lang, t } = useT();
   const tone = r.value.tone ?? "warn";
   const Icon = FIELD_ICON[r.field];
+  const evidence = r.value.evidence && !sameWords(r.value.evidence, r.value.text) ? r.value.evidence : null;
   return (
     <li className="rounded-[26px] bg-panel p-4">
-      <div className="flex items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
         {/* Round black tile; the icon takes the rule's tone colour (green / amber / red) */}
         <span aria-hidden className={`grid h-9 w-9 place-items-center rounded-full bg-bg ${TONE_TEXT[tone]}`}>
           <Icon className="h-[18px] w-[18px]" />
         </span>
-        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">{FIELD_LABEL[r.field]}</span>
+        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">{t(FIELD_LABEL[r.field])}</span>
         {r.status === "disputed" && (
-          <span className="rounded-full bg-bad/15 px-2 py-0.5 text-xs font-medium text-bad">Disputed</span>
+          <span className="rounded-full bg-bad/15 px-2 py-0.5 text-xs font-medium text-bad">{t("Disputed")}</span>
         )}
         {r.changedFrom && (
-          <span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs font-medium text-accent-soft">Changed</span>
+          <span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs font-medium text-accent-soft">{t("Changed")}</span>
+        )}
+        {/* Evidence older than 6 months (lib/trust.ts STALE_DAYS) */}
+        {r.stale && (
+          <span className="rounded-full bg-warn/15 px-2 py-0.5 text-xs font-medium text-warn">{t("May be outdated")}</span>
         )}
       </div>
       <p className="mt-2.5 text-[17px] font-medium leading-snug">
@@ -334,25 +329,26 @@ function RuleCard({ rule: r, myVote }: { rule: CurrentRule; myVote?: 1 | -1 }) {
       </p>
       {r.changedFrom && (
         <p className="mt-1 text-sm text-muted line-through decoration-muted/50">
-          Before {shortDate(r.changedFrom.observed_at)}: {r.changedFrom.value.text}
+          {t("Before {date}", { date: shortDate(r.changedFrom.observed_at, lang) })}: {r.changedFrom.value.text}
         </p>
       )}
-      {/* The evidence behind the rule, saved when it was added: the sign's words or the rider's own words */}
-      {r.value.evidence && (
+      {/* The evidence behind the rule, saved when it was added: the sign's words or the rider's own words.
+          Hidden when it's the same as the rule text (a typed tip saved as written). */}
+      {evidence && (
         <p className="mt-1.5 line-clamp-2 text-sm text-muted">
-          {r.source_type === "sign_photo" ? "Sign says" : "Rider said"}:{" "}
-          <q className="italic text-ink/80">{r.value.evidence}</q>
+          {r.source_type === "sign_photo" ? t("Sign says") : t("Rider said")}:{" "}
+          <q className="italic text-ink/80">{evidence}</q>
         </p>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
         <SourceBadge source={r.source_type} />
-        <span>seen {shortDate(r.observed_at)}</span>
+        <span className={r.stale ? "text-warn" : ""}>{t("seen {date}", { date: shortDate(r.observed_at, lang) })}</span>
         <span aria-hidden>·</span>
-        <span className={r.confidenceLevel === "low" ? "text-bad" : ""}>{CONF_TEXT[r.confidenceLevel]}</span>
+        <span className={r.confidenceLevel === "low" ? "text-bad" : ""}>{t(CONF_TEXT[r.confidenceLevel])}</span>
       </div>
       <div className="mt-3 flex items-center gap-2">
-        <VoteButton active={myVote === 1} onClick={() => vote(r.id, 1)} label={`Still true · ${r.confirmations}`} />
-        <VoteButton active={myVote === -1} onClick={() => vote(r.id, -1)} label={`Wrong · ${r.disputes}`} bad />
+        <VoteButton active={myVote === 1} onClick={() => vote(r.id, 1)} label={`${t("Still true")} · ${r.confirmations}`} />
+        <VoteButton active={myVote === -1} onClick={() => vote(r.id, -1)} label={`${t("Wrong")} · ${r.disputes}`} bad />
       </div>
     </li>
   );

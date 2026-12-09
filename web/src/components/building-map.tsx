@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import "leaflet/dist/leaflet.css";
 import type { BuildingWithClaims, Field, LatLng } from "@/lib/types";
 import type { CurrentRule } from "@/lib/trust";
+import type { TKey } from "@/lib/i18n";
 
 // Small map on the building page with pins for the building, rider parking, the gate and the drop-off point.
 // Map tiles: OneMap (Singapore Land Authority), "Night" style to match the dark theme. Free; attribution required.
@@ -15,7 +16,7 @@ export type Pin = { at: LatLng; kind: "building" | "parking" | "gate" | "drop"; 
 const BUILDING_PIN_SVG =
   '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
 
-const RULE_PINS: { field: Field; kind: Pin["kind"]; text: string; label: string }[] = [
+const RULE_PINS: { field: Field; kind: Pin["kind"]; text: string; label: TKey }[] = [
   { field: "parking", kind: "parking", text: "P", label: "Rider parking" },
   { field: "gate", kind: "gate", text: "G", label: "Gate" },
   { field: "drop_off", kind: "drop", text: "D", label: "Drop-off" },
@@ -26,14 +27,17 @@ const ONEMAP_ATTRIBUTION =
   '<a href="https://www.onemap.gov.sg/" target="_blank" rel="noopener noreferrer">OneMap</a> © contributors | ' +
   '<a href="https://www.sla.gov.sg/" target="_blank" rel="noopener noreferrer">Singapore Land Authority</a>';
 
-/** Every pin we can draw for this building. Empty when nothing has a location. */
-export function mapPins(building: BuildingWithClaims, rules: CurrentRule[]): Pin[] {
+/**
+ * Every pin we can draw for this building. Empty when nothing has a location.
+ * `t` translates the pin names ("Rider parking"...) into the app language; the building keeps its name.
+ */
+export function mapPins(building: BuildingWithClaims, rules: CurrentRule[], t: (k: TKey) => string = (k) => k): Pin[] {
   const pins: Pin[] = [];
   // Building pin: small black location-pin drawing (an SVG string, since Leaflet pins are HTML)
   if (building.location) pins.push({ at: building.location, kind: "building", text: BUILDING_PIN_SVG, label: building.name });
   for (const { field, kind, text, label } of RULE_PINS) {
     const loc = rules.find((r) => r.field === field)?.value.location;
-    if (loc) pins.push({ at: loc, kind, text, label });
+    if (loc) pins.push({ at: loc, kind, text, label: t(label) });
   }
   return pins;
 }
