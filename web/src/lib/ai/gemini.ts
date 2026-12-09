@@ -2,12 +2,22 @@ import { GoogleGenAI, type Part } from "@google/genai";
 
 // Server-only Gemini helper. Never import this from a "use client" file: the key must stay on the server.
 // Uses models.generateContent with a JSON schema, so the model can only answer in our shapes.
+// Resilient on purpose: if a model is busy (Google returns 503 "high demand" / 429), the next model in
+// GEMINI_FALLBACK_MODELS is tried, so a demo never depends on one model being free.
 
 // Values pasted into a dashboard often pick up spaces, quotes or a copied "# comment": strip them.
 const clean = (v?: string) => (v ?? "").split(" #")[0].trim().replace(/^["']|["']$/g, "").trim();
 
 const API_KEY = clean(process.env.GEMINI_API_KEY);
 export const GEMINI_MODEL = clean(process.env.GEMINI_MODEL) || "gemini-3.8-flash";
+const FALLBACKS = (clean(process.env.GEMINI_FALLBACK_MODELS) || "gemini-3.7-flash,gemini-3.5-flash")
+  .split(",")
+  .map((m) => m.trim())
+  .filter(Boolean);
+const MODELS = [GEMINI_MODEL, ...FALLBACKS.filter((m) => m !== GEMINI_MODEL)];
+
+const BUDGET_MS = 25_000; // the API routes allow 30 s
+const ATTEMPT_MS = 12_000;
 
 export function hasGemini() {
   return !!API_KEY;
@@ -19,25 +29,46 @@ function ai() {
   return client;
 }
 
+export class AiError extends Error {}
+
+export function inline(data: ArrayBuffer, mimeType: string): Part {
+  return { inlineData: { data: Buffer.from(data).toString("base64"), mimeType } };
+}
+
+const KEY_REJECTED = /api key|permission|401|403/i;
+const BUSY = /503|unavailable|overloaded|high demand|429|resource_exhausted|quota|rate limit|500|internal|timeout|timed out|abort|fetch failed|ECONNRESET/i;
+const MISSING = /404|not found/i;
+const BAD_REQUEST = /400|invalid_argument|schema/i;
+
+const errText = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+
+/** A short, readable reason from an error message, shown on screen so problems can be diagnosed from the phone. */
+function short(msg: string) {
+  const m = msg.match(/"message":\s*"([^"]+)"/);
+  return (m?.[1] ?? msg).replace(/\s+/g, " ").slice(0, 140);
+}
+
 /**
  * `strict`: enforce the schema with responseJsonSchema.
  * Otherwise a bare request (instructions + schema in the prompt) that any model / API version accepts:
  * the fallback when a request option is rejected.
  */
-async function generate(system: string, parts: Part[], schema: object, strict: boolean) {
+async function generate(model: string, system: string, parts: Part[], schema: object, strict: boolean, ms: number) {
+  const abortSignal = AbortSignal.timeout(ms);
   const res = strict
     ? await ai().models.generateContent({
-        model: GEMINI_MODEL,
+        model,
         contents: [{ role: "user", parts }],
         config: {
           systemInstruction: system,
           responseMimeType: "application/json",
           responseJsonSchema: schema,
           temperature: 0.2,
+          abortSignal,
         },
       })
     : await ai().models.generateContent({
-        model: GEMINI_MODEL,
+        model,
         contents: [
           {
             role: "user",
@@ -47,21 +78,21 @@ async function generate(system: string, parts: Part[], schema: object, strict: b
             ],
           },
         ],
-        config: { temperature: 0.2 },
+        config: { temperature: 0.2, abortSignal },
       });
   return res.text;
 }
 
-export class AiError extends Error {}
-
-/** A short, readable reason from an error message, shown on screen so problems can be diagnosed from the phone. */
-function short(msg: string) {
-  const m = msg.match(/"message":\s*"([^"]+)"/);
-  return (m?.[1] ?? msg).replace(/\s+/g, " ").slice(0, 140);
-}
-
-export function inline(data: ArrayBuffer, mimeType: string): Part {
-  return { inlineData: { data: Buffer.from(data).toString("base64"), mimeType } };
+/** One model: strict schema first; if the request itself is rejected (400), once more without it. */
+async function tryModel(model: string, system: string, parts: Part[], schema: object, ms: number) {
+  try {
+    return await generate(model, system, parts, schema, true, ms);
+  } catch (e) {
+    const msg = errText(e);
+    if (!BAD_REQUEST.test(msg) || KEY_REJECTED.test(msg)) throw e;
+    console.error(`[gemini] ${model} rejected the request, retrying without the schema:`, msg.slice(0, 500));
+    return await generate(model, system, parts, schema, false, ms);
+  }
 }
 
 /** Ask Gemini for JSON that matches `schema`. Throws AiError with a readable message. */
@@ -74,30 +105,35 @@ export async function geminiJson<T>({
   parts: Part[];
   schema: object;
 }): Promise<T> {
+  const deadline = Date.now() + BUDGET_MS;
   let text: string | undefined;
-  try {
+  let lastError = "";
+  let allMissing = true;
+
+  for (const model of MODELS) {
+    const left = deadline - Date.now();
+    if (left < 2_000) break;
     try {
-      text = await generate(system, parts, schema, true);
+      text = await tryModel(model, system, parts, schema, Math.min(ATTEMPT_MS, left));
+      if (model !== GEMINI_MODEL) console.warn(`[gemini] answered by fallback model ${model}`);
+      break;
     } catch (e) {
-      // Some models reject parts of a response schema (400 INVALID_ARGUMENT). Retry once with the
-      // schema in the prompt instead; cleanSign / cleanTip tidy whatever comes back.
-      const msg = e instanceof Error ? e.message : String(e);
-      if (!/400|INVALID_ARGUMENT|schema/i.test(msg) || /api key/i.test(msg)) throw e;
-      console.error("[gemini] schema rejected, retrying without it:", msg.slice(0, 500));
-      text = await generate(system, parts, schema, false);
+      lastError = errText(e);
+      console.error(`[gemini] ${model} failed:`, lastError.slice(0, 500));
+      if (KEY_REJECTED.test(lastError)) throw new AiError("The AI key was rejected. Check GEMINI_API_KEY.");
+      if (!MISSING.test(lastError)) allMissing = false;
+      if (!BUSY.test(lastError) && !MISSING.test(lastError)) {
+        throw new AiError(`The AI request failed (${short(lastError)}). Try again.`);
+      }
+      // busy / rate-limited / unknown model: try the next one
     }
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    console.error("[gemini]", GEMINI_MODEL, msg);
-    throw new AiError(
-      /api key|permission|401|403/i.test(msg)
-        ? "The AI key was rejected. Check GEMINI_API_KEY."
-        : /quota|429|rate/i.test(msg)
-          ? "The AI is busy (rate limit). Try again in a minute."
-          : /not found|404/i.test(msg)
-            ? `AI model "${GEMINI_MODEL}" not found. Set GEMINI_MODEL (run npm run ai:check).`
-            : `The AI request failed (${short(msg)}). Try again.`,
-    );
+  }
+
+  if (text === undefined) {
+    if (lastError && allMissing) {
+      throw new AiError(`AI model "${GEMINI_MODEL}" not found. Set GEMINI_MODEL (run npm run ai:check).`);
+    }
+    throw new AiError("The AI is very busy right now. Try again in a minute, or type the tip.");
   }
   if (!text) throw new AiError("The AI returned nothing (the photo or audio may have been blocked). Try again.");
   try {
