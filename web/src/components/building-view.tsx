@@ -188,14 +188,16 @@ function useAiBriefing(name: string, rules: CurrentRule[]): string | null {
       value: r.value.text,
       time_condition: r.value.time_condition ?? undefined,
       source: r.source_type,
-      seen: r.observed_at,
+      seen: shortDate(r.observed_at), // spoken as a date; the exact time would only cause extra AI calls
       confirmations: r.confirmations,
       confidence: r.confidenceLevel,
       status: r.status,
       changed_from: r.changedFrom?.value.text,
     })),
   });
-  const [result, setResult] = useState<{ key: string; name: string; text: string | null } | null>(null);
+  // What the rules SAY. If only counts changed, the previous AI text is still true while the new one loads.
+  const content = JSON.stringify([name, rules.map((r) => [r.field, r.value.text, r.value.time_condition, r.status])]);
+  const [result, setResult] = useState<{ content: string; text: string | null } | null>(null);
 
   useEffect(() => {
     if (!rules.length || briefingCache.has(key)) return;
@@ -210,7 +212,7 @@ function useAiBriefing(name: string, rules: CurrentRule[]): string | null {
         });
         const text = res.status === 200 ? ((await res.json()).briefing as string) : null;
         briefingCache.set(key, text);
-        setResult({ key, name, text });
+        setResult({ content, text });
       } catch {
         /* aborted or offline: keep what we have */
       }
@@ -219,10 +221,11 @@ function useAiBriefing(name: string, rules: CurrentRule[]): string | null {
       clearTimeout(t);
       ctrl.abort();
     };
-  }, [key, name, rules.length]);
+  }, [key, content, rules.length]);
 
   if (!rules.length) return null;
   if (briefingCache.has(key)) return briefingCache.get(key) ?? null;
-  // While a new AI briefing loads (e.g. after a vote), keep showing the last one for THIS building, no flicker
-  return result?.name === name ? result.text : null;
+  // While a new AI briefing loads: reuse the last one only if the rules still say the same thing
+  // (e.g. a vote changed a count). If a rule changed, show the template, never an outdated briefing.
+  return result?.content === content ? result.text : null;
 }
