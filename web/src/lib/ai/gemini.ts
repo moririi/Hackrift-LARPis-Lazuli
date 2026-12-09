@@ -1,4 +1,4 @@
-import { GoogleGenAI, type Part } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, type Part } from "@google/genai";
 
 // Server-only Gemini helper. Never import this from a "use client" file: the key must stay on the server.
 // Uses models.generateContent with a JSON schema, so the model can only answer in our shapes.
@@ -17,6 +17,8 @@ const FALLBACKS = (clean(process.env.GEMINI_FALLBACK_MODELS) || "gemini-3.7-flas
 const MODELS = [GEMINI_MODEL, ...FALLBACKS.filter((m) => m !== GEMINI_MODEL)];
 
 const BUDGET_MS = 25_000; // the API routes allow 30 s
+// The main model gets most of the budget (a slow answer beats none); a fallback gets what is left
+const FIRST_ATTEMPT_MS = 18_000;
 const ATTEMPT_MS = 12_000;
 
 export function hasGemini() {
@@ -77,6 +79,9 @@ async function generate(model: string, system: string, parts: Part[], schema: ob
           responseMimeType: "application/json",
           responseJsonSchema: schema,
           temperature: 0.2,
+          // Extracting a rule needs little reasoning; low thinking answers in seconds instead of timing out.
+          // A model that rejects this gets the bare request below (400 -> retry without options).
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           abortSignal,
         },
       })
@@ -128,7 +133,7 @@ export async function geminiJson<T>({
     const left = deadline - Date.now();
     if (left < 2_000) break;
     try {
-      text = await tryModel(model, system, parts, schema, Math.min(ATTEMPT_MS, left));
+      text = await tryModel(model, system, parts, schema, Math.min(model === MODELS[0] ? FIRST_ATTEMPT_MS : ATTEMPT_MS, left));
       if (model !== GEMINI_MODEL) console.warn(`[gemini] answered by fallback model ${model}`);
       break;
     } catch (e) {
