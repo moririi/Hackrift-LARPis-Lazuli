@@ -40,10 +40,11 @@ export async function getBuildings(): Promise<BuildingWithClaims[]> {
 /** One building with all its claims. Used by the building, snap-a-sign and tip pages. */
 export async function getBuilding(id: string): Promise<BuildingWithClaims | null> {
   const db = getSupabase();
-  if (!db) return SAMPLE_BUILDINGS.find((b) => b.id === id) ?? null;
+  if (!db) return sampleBuilding(id);
 
-  // Old links with sample ids ("parc-meridian") aren't valid database ids: treat as not found
-  if (!isUuid(id)) return null;
+  // Sample ids ("parc-meridian") aren't database ids. They appear when getBuildings() fell back to the
+  // sample data (database unreachable), so serve the sample building instead of "not found".
+  if (!isUuid(id)) return sampleBuilding(id);
 
   const myVotes = await loadMyVotes();
   const [building, claims] = await Promise.all([
@@ -52,10 +53,14 @@ export async function getBuilding(id: string): Promise<BuildingWithClaims | null
   ]);
   if (building.error || claims.error) {
     console.error("Supabase read failed:", building.error ?? claims.error);
-    return null;
+    return sampleBuilding(id);
   }
   if (!building.data) return null;
   return { ...toBuilding(building.data), claims: claims.data.map((row) => toClaim(row, myVotes)) };
+}
+
+function sampleBuilding(id: string): BuildingWithClaims | null {
+  return SAMPLE_BUILDINGS.find((b) => b.id === id) ?? null;
 }
 
 // ---------------------------------------------------------------
