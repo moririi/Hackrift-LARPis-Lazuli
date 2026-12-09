@@ -1,11 +1,13 @@
 import type { CurrentRule } from "./trust";
+import type { TKey } from "./i18n";
 
 // "Message customer": when riders can't go up, the rider sends the customer a ready-made message
 // instead of typing while standing at the gate. Decided from the current rules only (no AI).
+// The message stays in English whatever language the app is in: the customer reads it, not the rider.
 
 export type CustomerMessage = {
   kind: "left_at_guardhouse" | "come_down";
-  reason: string; // why the button is showing, in plain words
+  reason: TKey; // why the card is showing, in plain words (translated on screen)
   text: string; // the message the rider sends
 };
 

@@ -1,5 +1,6 @@
 import type { BuildingWithClaims, Field, LatLng } from "./types";
 import type { CurrentRule } from "./trust";
+import type { TKey } from "./i18n";
 
 /** Straight-line distance in metres (haversine). */
 export function distanceM(a: LatLng, b: LatLng) {
@@ -24,7 +25,8 @@ export function withDistance(buildings: BuildingWithClaims[], pos: LatLng) {
 
 // Where a rider should actually head: rider parking first (that's where the bike stops),
 // then the gate to use, then the building itself.
-const TARGET_FIELDS: { field: Field; label: string }[] = [
+// Labels are English keys, translated on screen (lib/i18n.ts)
+const TARGET_FIELDS: { field: Field; label: TKey }[] = [
   { field: "parking", label: "rider parking" },
   { field: "gate", label: "the right gate" },
   { field: "drop_off", label: "the drop-off point" },
@@ -33,7 +35,10 @@ const TARGET_FIELDS: { field: Field; label: string }[] = [
 export function navTarget(
   building: BuildingWithClaims,
   rules: CurrentRule[],
-): { location: LatLng; label: string; precise: boolean } | null {
+):
+  | { location: LatLng; label: TKey; precise: true } // a rule's spot: label is translated on screen
+  | { location: LatLng; label: string; precise: false } // only the building: label is its name
+  | null {
   for (const { field, label } of TARGET_FIELDS) {
     const loc = rules.find((r) => r.field === field)?.value.location;
     if (loc) return { location: loc, label, precise: true };

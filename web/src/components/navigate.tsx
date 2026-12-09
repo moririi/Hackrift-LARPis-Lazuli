@@ -1,10 +1,14 @@
+"use client";
+
 import type { BuildingWithClaims } from "@/lib/types";
 import type { CurrentRule } from "@/lib/trust";
 import { googleMapsUrl, navTarget, wazeUrl } from "@/lib/geo";
+import { useT } from "@/lib/lang-store";
 import { IconCompass } from "./icons";
 
 // We don't replace Google Maps. We send it to the right gate.
 export function Navigate({ building, rules }: { building: BuildingWithClaims; rules: CurrentRule[] }) {
+  const { t } = useT();
   const target = navTarget(building, rules);
   if (!target) return null;
 
@@ -17,12 +21,12 @@ export function Navigate({ building, rules }: { building: BuildingWithClaims; ru
       <div>
         <h2 id="nav-h" className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.2em]">
           <IconCompass className="h-[18px] w-[18px] text-accent" />
-          Navigate to {target.label}
+          {t("Navigate to {place}", { place: target.precise ? t(target.label) : target.label })}
         </h2>
         <p className="text-sm text-muted">
           {target.precise
-            ? "Opens your map app at the spot riders use, not the middle of the building."
-            : "Only the building location is known. Add where riders park to make this precise."}
+            ? t("Opens your map app at the spot riders use, not the middle of the building.")
+            : t("Only the building location is known. Add where riders park to make this precise.")}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-3">

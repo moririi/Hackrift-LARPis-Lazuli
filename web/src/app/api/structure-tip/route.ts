@@ -35,6 +35,9 @@ export async function POST(req: Request) {
     if (!hasAudio) tip.transcript = text;
     return Response.json(tip);
   } catch (e) {
-    return new Response(e instanceof AiError ? e.message : "Couldn't process the tip", { status: 502 });
+    // JSON with a reason code: the phone shows a friendly message and lets the rider type the rule instead
+    const err = e instanceof AiError ? e : new AiError("Couldn't process the tip");
+    if (!(e instanceof AiError)) console.error("[structure-tip]", e);
+    return Response.json({ error: err.code, message: err.message }, { status: 502 });
   }
 }

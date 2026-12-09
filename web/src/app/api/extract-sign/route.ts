@@ -31,6 +31,9 @@ export async function POST(req: Request) {
     });
     return Response.json(cleanSign(raw));
   } catch (e) {
-    return new Response(e instanceof AiError ? e.message : "Couldn't read the sign", { status: 502 });
+    // JSON with a reason code: the phone shows a friendly message and lets the rider type the rule instead
+    const err = e instanceof AiError ? e : new AiError("Couldn't read the sign");
+    if (!(e instanceof AiError)) console.error("[extract-sign]", e);
+    return Response.json({ error: err.code, message: err.message }, { status: 502 });
   }
 }

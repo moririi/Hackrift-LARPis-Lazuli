@@ -49,7 +49,7 @@ export async function POST(req: Request) {
     cache.set(cacheKey, briefing.trim());
     return Response.json({ briefing: briefing.trim() });
   } catch (e) {
-    if (e instanceof AiError && /quota|usage limit/i.test(e.message)) pausedUntil = Date.now() + 2 * 60 * 1000;
+    if (e instanceof AiError && e.code === "quota") pausedUntil = Date.now() + 2 * 60 * 1000;
     return new Response(e instanceof AiError ? e.message : "Briefing failed", { status: 502 });
   }
 }
