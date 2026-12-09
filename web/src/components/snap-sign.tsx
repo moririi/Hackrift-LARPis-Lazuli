@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SignExtraction } from "@/lib/types";
 import { ConfirmClaims } from "./confirm-claims";
 import { MockNotice } from "./ui";
@@ -29,8 +29,14 @@ export function SnapSign({ building }: { building: { id: string; name: string } 
   const [result, setResult] = useState<SignExtraction | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // free the previous photo preview from memory
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
   async function onFile(file: File | undefined) {
     if (!file) return;
+    setResult(null);
     setPreview(URL.createObjectURL(file));
     setStatus("reading");
     setError(null);
@@ -63,15 +69,24 @@ export function SnapSign({ building }: { building: { id: string; name: string } 
         <img src={preview} alt="Your sign photo" className="max-h-72 w-full rounded-2xl object-contain bg-panel" />
       )}
 
-      {(status === "pick" || status === "error") && (
-        <label className="flex h-16 cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent text-xl font-bold text-accent-ink">
-          📷 {preview ? "Try another photo" : "Take a photo"}
+      {status !== "reading" && (
+        <label
+          className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl font-bold ${
+            status === "review"
+              ? "order-last h-12 border border-line bg-panel-2 text-base text-ink"
+              : "h-16 bg-accent text-xl text-accent-ink"
+          }`}
+        >
+          📷 {preview ? "Retake photo" : "Take a photo"}
           <input
             type="file"
             accept="image/*"
             capture="environment"
             className="sr-only"
-            onChange={(e) => onFile(e.target.files?.[0])}
+            onChange={(e) => {
+              onFile(e.target.files?.[0]);
+              e.target.value = ""; // so picking the same photo again still works
+            }}
           />
         </label>
       )}

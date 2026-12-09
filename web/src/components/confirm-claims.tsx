@@ -36,8 +36,11 @@ export function ConfirmClaims({
 }) {
   const [items, setItems] = useState(() => proposed.map((p) => ({ ...p, keep: p.confidence >= 0.5 })));
   const kept = items.filter((i) => i.keep && i.value.trim());
+  const [saving, setSaving] = useState(false);
 
   function save() {
+    if (saving) return; // a double tap must not add every rule twice
+    setSaving(true);
     const claims: Claim[] = kept.map((i) => ({
       id: crypto.randomUUID(),
       building_id: buildingId,
@@ -102,10 +105,10 @@ export function ConfirmClaims({
       <button
         type="button"
         onClick={save}
-        disabled={!kept.length}
+        disabled={!kept.length || saving}
         className="h-14 rounded-xl bg-accent text-lg font-bold text-accent-ink disabled:opacity-40"
       >
-        Save {kept.length} rule{kept.length === 1 ? "" : "s"}
+        {saving ? "Saving…" : `Save ${kept.length} rule${kept.length === 1 ? "" : "s"}`}
       </button>
     </div>
   );
