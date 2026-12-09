@@ -8,6 +8,12 @@ import { isLang, LANGS } from "@/lib/lang";
 
 export const maxDuration = 30;
 
+// Save Gemini quota for tips and signs, which matter more than the briefing wording:
+// - the same rules get the same briefing, so reuse it (per server instance, newest 300 kept)
+// - after a quota error, skip AI briefings for 2 minutes; the app shows its template briefing instead
+const cache = new Map<string, string>();
+let pausedUntil = 0;
+
 export async function POST(req: Request) {
   if (!hasGemini()) return new Response(null, { status: 204 });
   let body: { name?: unknown; rules?: unknown; lang?: unknown };
@@ -27,6 +33,11 @@ export async function POST(req: Request) {
       : `\n- Write the briefing in ${LANGS[lang].aiName}. ${LANGS[lang].lengthRule}. ` +
         "Keep building names, block numbers and gate or lobby letters exactly as they are.";
 
+  const cacheKey = JSON.stringify({ name, lang, rules });
+  const cached = cache.get(cacheKey);
+  if (cached) return Response.json({ briefing: cached });
+  if (Date.now() < pausedUntil) return new Response(null, { status: 204 });
+
   try {
     const { briefing } = await geminiJson<{ briefing?: unknown }>({
       system: BRIEFING_PROMPT + languageRule,
@@ -34,8 +45,11 @@ export async function POST(req: Request) {
       parts: [{ text: JSON.stringify({ building: name, rules }) }],
     });
     if (typeof briefing !== "string" || !briefing.trim()) throw new AiError("Empty briefing");
+    if (cache.size >= 300) cache.delete(cache.keys().next().value!);
+    cache.set(cacheKey, briefing.trim());
     return Response.json({ briefing: briefing.trim() });
   } catch (e) {
+    if (e instanceof AiError && /quota|usage limit/i.test(e.message)) pausedUntil = Date.now() + 2 * 60 * 1000;
     return new Response(e instanceof AiError ? e.message : "Briefing failed", { status: 502 });
   }
 }
