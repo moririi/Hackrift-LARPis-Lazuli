@@ -38,10 +38,15 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Visible keyboard focus everywhere */
-:focus-visible {
-  outline: 3px solid var(--color-accent);
-  outline-offset: 2px;
+/* Visible keyboard focus everywhere.
+   Used on: every page. Kept in the base layer so a component can replace it with its own focus style
+   (e.g. the search bar and tip boxes use focus:outline-none and light up their rounded border instead).
+   Outside a layer it would beat those utilities and draw a square box inside the rounded field. */
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
 }
 
 /* ---------------------------------------------------------------

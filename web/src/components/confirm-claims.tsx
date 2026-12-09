@@ -92,7 +92,7 @@ export function ConfirmClaims({
               onChange={(e) =>
                 setItems((xs) => xs.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x)))
               }
-              className="mt-2 w-full resize-none rounded-lg border border-line bg-panel-2 px-3 py-2 text-base leading-snug focus:border-accent focus:outline-none"
+              className="mt-2 w-full resize-none rounded-lg border border-line bg-panel-2 px-3 py-2 text-base leading-snug focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
             />
             {item.time_condition && <p className="mt-1 text-sm text-muted">When: {item.time_condition}</p>}
             {item.evidence_text && (
