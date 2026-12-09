@@ -42,7 +42,7 @@ export type Claim = {
   source_tier: SourceTier;
   source_type: SourceType;
   source_ref?: string | null;
-  observed_at: string; // ISO date
+  observed_at: string; // when the evidence was seen: ISO date ("2026-12-05") or full ISO timestamp
   confidence: number; // 0..1
   status: "active" | "superseded" | "disputed";
   confirmations: number;
