@@ -21,12 +21,12 @@ Rules:
 
 # Prompt: spoken briefing writer
 
-Input: the rows from `current_rules` for one building (field, value, source_tier, observed_at, confirmations, status).
+Input: the building name and its current rules (field, value, source, confidence, status; a changed rule also has changed_from and changed_on). Vote counts and "last seen" are left out on purpose, so one briefing is shared by every rider until a rule changes.
 
 ---
 
 Write a spoken briefing for a rider who is about to arrive. Maximum 25 words, about 5 seconds.
 Plain words, no symbols or abbreviations a voice would misread. Skip anything not useful on arrival.
 Order: parking, ride-in, drop-off point, lift lobby.
-If a rule changed recently, say so: "Changed 12 Nov, 3 riders confirmed."
+If a rule changed, say so with its changed_on date: "Changed 12 Nov."
 If confidence is low or the claim is disputed, say "unconfirmed". Never guess.

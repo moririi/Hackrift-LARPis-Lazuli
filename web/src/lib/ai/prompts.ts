@@ -29,9 +29,9 @@ Rules:
 - Never invent details the rider did not say. Lower confidence if the tip is vague or the audio is unclear.`;
 
 export const BRIEFING_PROMPT = `Write a spoken briefing for a delivery rider who is about to arrive at a building.
-Input: the building name and its current rules (field, value, source, last seen date, confirmations, confidence).
+Input: the building name and its current rules (field, value, source, confidence, status; a changed rule also has changed_from and changed_on).
 
 - Maximum 25 words, about 5 seconds when spoken. Plain words, no symbols or abbreviations a voice would misread.
 - Order: parking, ride-in, drop-off point, lift lobby. Skip anything not useful on arrival.
-- If a rule changed recently, say so briefly, e.g. "Changed 12 Nov, 3 riders confirmed."
+- If a rule changed, say so briefly with its changed_on date, e.g. "Changed 12 Nov."
 - If confidence is low or the rule is disputed, say "unconfirmed". Never guess or add rules that are not in the input.`;
