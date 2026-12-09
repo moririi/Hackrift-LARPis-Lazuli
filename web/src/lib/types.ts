@@ -32,6 +32,8 @@ export type ClaimValue = {
   time_condition?: string | null;
   /** exact spot for this rule (rider parking, gate...). Powers "Navigate to rider entrance". */
   location?: LatLng | null;
+  /** why we believe it: the words read off the sign, or what the rider said. Shown on the rule card. */
+  evidence?: string | null;
 };
 
 export type Claim = {
@@ -68,7 +70,7 @@ export type BuildingWithClaims = Building & { claims: Claim[] };
 export type SignExtraction = {
   sign_type: "site_plan" | "directory" | "lift_lobby" | "parking_rule" | "delivery_rule" | "other";
   building_name: string | null;
-  fields: { field: Field; value: string; confidence: number; evidence_text: string }[];
+  fields: { field: Field; value: string; tone?: Tone; confidence: number; evidence_text: string }[];
   unreadable_parts?: string[];
   overall_confidence: number;
   mock?: boolean;
@@ -77,7 +79,7 @@ export type SignExtraction = {
 /** Output of POST /api/structure-tip, matches ai/schemas/tip_claims.schema.json */
 export type TipClaims = {
   language: string;
-  claims: { field: Field; value: string; time_condition?: string | null; confidence: number }[];
+  claims: { field: Field; value: string; tone?: Tone; time_condition?: string | null; confidence: number }[];
   not_a_rule?: boolean;
   transcript?: string;
   mock?: boolean;
