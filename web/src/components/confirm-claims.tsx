@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Claim, Field, SourceTier, SourceType, Tone } from "@/lib/types";
 import { FIELD_LABEL } from "@/lib/trust";
-import { addClaims, todayIso } from "@/lib/local-store";
+import { addClaims } from "@/lib/local-store";
 
 export type Proposed = {
   field: Field;
@@ -49,10 +49,11 @@ export function ConfirmClaims({
       source_tier: source.tier,
       source_type: source.type,
       source_ref: sourceRef ?? null,
-      observed_at: todayIso(),
+      // Full timestamp (not just the date) so two tips on the same day are ordered correctly
+      observed_at: new Date().toISOString(),
       confidence: i.confidence,
       status: "active",
-      confirmations: 1, // the rider who confirmed it
+      confirmations: 0, // addClaims() records the saving rider's own "Still true" vote
       disputes: 0,
     }));
     addClaims(claims);

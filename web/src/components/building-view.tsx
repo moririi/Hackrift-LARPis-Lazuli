@@ -93,7 +93,11 @@ export function BuildingView({ building }: { building: BuildingWithClaims }) {
       {added > 0 && (
         <button
           type="button"
-          onClick={() => confirm("Remove rules and votes added on this phone?") && resetLocal()}
+          onClick={() =>
+            // With the shared database: this phone's votes are removed there too; shared rules stay
+            confirm("Remove the rules and votes added on this phone? Rules already shared with other riders stay.") &&
+            resetLocal()
+          }
           className="self-start text-sm text-muted underline"
         >
           Reset demo changes on this phone

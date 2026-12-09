@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
+import { SyncRefresh } from "@/components/sync-refresh";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -41,6 +42,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </div>
         </header>
         <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-28 pt-4">{children}</main>
+        {/* Reloads server data after a database save; shows a notice if a save fails */}
+        <SyncRefresh />
       </body>
     </html>
   );
