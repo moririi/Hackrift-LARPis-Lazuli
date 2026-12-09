@@ -376,6 +376,9 @@ const briefingCache = new Map<string, string | null>();
 
 // Returns the AI text (or null) and `settled`: false while a request for these rules + language is still running.
 function useAiBriefing(name: string, rules: CurrentRule[], lang: Lang): { text: string | null; settled: boolean } {
+  // Only what the rules SAY goes in, so every rider viewing the same rules shares one AI call (the
+  // server's CDN caches by this exact request). Vote counts and "last seen" would make a new call per
+  // vote; a changed rule keeps its change date, which only moves when the rule itself changes.
   const key = JSON.stringify({
     name,
     lang,
@@ -384,11 +387,10 @@ function useAiBriefing(name: string, rules: CurrentRule[], lang: Lang): { text: 
       value: r.value.text,
       time_condition: r.value.time_condition ?? undefined,
       source: r.source_type,
-      seen: shortDate(r.observed_at), // spoken as a date; the exact time would only cause extra AI calls
-      confirmations: r.confirmations,
       confidence: r.confidenceLevel,
       status: r.status,
       changed_from: r.changedFrom?.value.text,
+      changed_on: r.changedFrom ? shortDate(r.observed_at) : undefined,
     })),
   });
   // What the rules SAY. If only counts changed, the previous AI text is still true while the new one loads.
@@ -400,12 +402,8 @@ function useAiBriefing(name: string, rules: CurrentRule[], lang: Lang): { text: 
     const ctrl = new AbortController();
     const t = setTimeout(async () => {
       try {
-        const res = await fetch("/api/briefing", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: key,
-          signal: ctrl.signal,
-        });
+        // GET, so Vercel's CDN can answer repeat requests without calling Gemini again
+        const res = await fetch(`/api/briefing?q=${encodeURIComponent(key)}`, { signal: ctrl.signal });
         const text = res.status === 200 ? ((await res.json()).briefing as string) : null;
         briefingCache.set(key, text);
         setResult({ content, text });
