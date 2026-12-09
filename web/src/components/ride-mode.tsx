@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { speak } from "@/lib/speech";
+import type { Lang } from "@/lib/lang";
 
 // Speed-aware briefing: while riding, only a chime. The briefing plays once you slow down.
 // Real GPS speed when available, plus a demo button to fake "slowing down" on stage.
@@ -11,7 +12,15 @@ const MOVING_KMH = 15;
 
 type WakeLock = { release: () => Promise<void> };
 
-export function RideMode({ briefing, onSpeaking }: { briefing: string; onSpeaking: (v: boolean) => void }) {
+export function RideMode({
+  briefing,
+  lang = "en",
+  onSpeaking,
+}: {
+  briefing: string;
+  lang?: Lang; // language the briefing text is written in, so the matching voice reads it
+  onSpeaking: (v: boolean) => void;
+}) {
   const [on, setOn] = useState(false);
   const [kmh, setKmh] = useState<number | null>(null);
   const [played, setPlayed] = useState(false);
@@ -23,9 +32,11 @@ export function RideMode({ briefing, onSpeaking }: { briefing: string; onSpeakin
   const playedRef = useRef(false);
   const briefingRef = useRef(briefing);
   const onSpeakingRef = useRef(onSpeaking);
+  const langRef = useRef(lang);
 
   useEffect(() => {
     briefingRef.current = briefing;
+    langRef.current = lang;
     onSpeakingRef.current = onSpeaking;
   });
 
@@ -34,7 +45,7 @@ export function RideMode({ briefing, onSpeaking }: { briefing: string; onSpeakin
     playedRef.current = true;
     setPlayed(true);
     onSpeakingRef.current(true);
-    speak(briefingRef.current, () => onSpeakingRef.current(false));
+    speak(briefingRef.current, () => onSpeakingRef.current(false), langRef.current);
   }
 
   async function requestWakeLock() {

@@ -2,13 +2,17 @@
 
 // Browser speech: free, no API key. Azure / MERaLiON can replace these later.
 
-function pickVoice(): SpeechSynthesisVoice | undefined {
+import { LANGS, type Lang } from "./lang";
+
+/** Best voice for a language: exact match from LANGS first, then any voice of that language family. */
+function pickVoice(lang: Lang): SpeechSynthesisVoice | undefined {
   const voices = window.speechSynthesis.getVoices();
-  for (const lang of ["en-SG", "en-GB", "en-AU", "en-US"]) {
-    const v = voices.find((v) => v.lang.replace("_", "-") === lang);
+  const norm = (v: SpeechSynthesisVoice) => v.lang.replace("_", "-").toLowerCase();
+  for (const want of LANGS[lang].voices) {
+    const v = voices.find((v) => norm(v) === want.toLowerCase());
     if (v) return v;
   }
-  return voices.find((v) => v.lang.startsWith("en"));
+  return voices.find((v) => LANGS[lang].voices.some((w) => norm(v).startsWith(w.split("-")[0].toLowerCase())));
 }
 
 export function canSpeak() {
@@ -17,16 +21,20 @@ export function canSpeak() {
 
 let current: SpeechSynthesisUtterance | null = null;
 
-/** Speak `text`, replacing anything already being spoken. `onEnd` fires once, unless something else replaced it. */
-export function speak(text: string, onEnd?: () => void) {
+/**
+ * Speak `text` in `lang`, replacing anything already being spoken.
+ * `onEnd` fires once, unless something else replaced it.
+ */
+export function speak(text: string, onEnd?: () => void, lang: Lang = "en") {
   if (!canSpeak()) return onEnd?.();
   const synth = window.speechSynthesis;
   current = null; // the utterance being replaced must not report "ended" for us
   synth.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  const voice = pickVoice();
+  const voice = pickVoice(lang);
   if (voice) u.voice = voice;
-  u.lang = voice?.lang ?? "en-SG";
+  // No matching voice: still tag the language so the phone can use a downloadable/online voice
+  u.lang = voice?.lang ?? LANGS[lang].voices[0];
   u.rate = 1.05;
   const done = () => {
     if (current !== u) return;
