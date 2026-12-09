@@ -181,7 +181,9 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
       {/* Building list */}
       <div className="flex items-baseline justify-between">
         <h2 className="text-lg font-semibold">{pos ? "Nearest buildings" : "Buildings"}</h2>
-        <span className="text-sm text-muted">Score = rider-friendliness</span>
+        <Link href="/scores" className="text-sm font-medium text-accent-soft">
+          Score = rider-friendliness →
+        </Link>
       </div>
       <ul className="flex flex-col gap-3">
         {results.map(({ b, v, score, d }) => (

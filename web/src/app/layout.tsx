@@ -47,6 +47,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </span>
               Rider Copilot
             </Link>
+            {/* Link to the Delivery-Friendly Score ranking */}
+            <Link
+              href="/scores"
+              className="ml-auto flex h-9 items-center gap-1.5 rounded-full border border-line bg-panel px-3 text-sm font-semibold active:bg-panel-2"
+            >
+              <span aria-hidden>🏆</span> Scores
+            </Link>
           </div>
         </header>
         <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-28 pt-4">{children}</main>
