@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { BuildingType, BuildingWithClaims, LatLng, Tone } from "@/lib/types";
 import { currentPosition, distanceM, formatDistance, NEARBY_M } from "@/lib/geo";
 import { currentRules } from "@/lib/trust";
@@ -10,6 +10,7 @@ import { deliveryScore } from "@/lib/score";
 import { useLocalStore, withLocal } from "@/lib/local-store";
 import { canListen, listen } from "@/lib/speech";
 import { useClientValue } from "@/lib/use-client";
+import type { Place } from "@/lib/onemap";
 import { Chip, SampleBadge, ScoreBadge, TONE_TEXT, ToneDot, TypeTile, typeLabel } from "./ui";
 
 // Home page: search by name / area / postal code (typed or spoken), filter chips, Near me,
@@ -61,6 +62,11 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
     if (pos) list.sort((a, b) => (a.d ?? Infinity) - (b.d ?? Infinity)); // nearest first after "Near me"
     return list;
   }, [q, buildings, store, pos, filter]);
+
+  // Any Singapore address (OneMap via /api/places), for buildings we don't have yet
+  const places = usePlaces(q);
+  const known = useMemo(() => new Set(buildings.map((b) => b.postal_code).filter(Boolean)), [buildings]);
+  const newPlaces = places.list.filter((p) => !known.has(p.postal));
 
   // "You're at ..." shortcut when the nearest building is within 150 m
   const here = results[0]?.d != null && results[0].d <= NEARBY_M ? results[0] : null;
@@ -216,10 +222,73 @@ export function Search({ buildings }: { buildings: BuildingWithClaims[] }) {
         ))}
         {!results.length && (
           <li className="rounded-3xl border border-dashed border-line p-4 text-muted">
-            {q ? <>No building matches &ldquo;{q}&rdquo; yet.</> : "No buildings match this filter."}
+            {q ? <>None of our buildings match &ldquo;{q}&rdquo; yet.</> : "No buildings match this filter."}
           </li>
         )}
       </ul>
+
+      {/* Anywhere in Singapore: addresses from OneMap that riders haven't reported on yet */}
+      {(newPlaces.length > 0 || places.state === "loading" || places.state === "error") && (
+        <section aria-label="Anywhere in Singapore" className="flex flex-col gap-3">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-semibold">Anywhere in Singapore</h2>
+            <span className="text-xs text-muted">Addresses: OneMap, SLA</span>
+          </div>
+          {places.state === "loading" && !newPlaces.length && <p className="text-sm text-muted">Searching Singapore…</p>}
+          {places.state === "error" && <p className="text-sm text-bad">Address search isn&apos;t working right now.</p>}
+          <ul className="flex flex-col gap-2">
+            {newPlaces.map((p) => (
+              <li key={p.postal}>
+                <Link
+                  href={`/b/sg-${p.postal}`}
+                  className="flex items-center gap-3 rounded-2xl border border-line bg-panel px-4 py-3 active:bg-panel-2"
+                >
+                  <span className="text-2xl" aria-hidden>
+                    📍
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold leading-tight">{p.name}</span>
+                    <span className="block truncate text-sm text-muted">{p.address}</span>
+                  </span>
+                  <span className="shrink-0 text-xs text-muted">No info yet →</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
+}
+
+// Set once the server says OneMap isn't set up (no ONEMAP_* keys): stop asking for this visit.
+let oneMapOff = false;
+
+/** OneMap results for the search text, debounced. Empty until 3+ characters. */
+function usePlaces(q: string): { list: Place[]; state: "idle" | "loading" | "error" } {
+  const query = oneMapOff ? "" : q.trim();
+  const [got, setGot] = useState<{ query: string; list: Place[]; error: boolean } | null>(null);
+
+  useEffect(() => {
+    if (query.length < 3) return;
+    const ctrl = new AbortController();
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/places?q=${encodeURIComponent(query)}`, { signal: ctrl.signal });
+        const json = (await res.json()) as { places?: Place[]; configured?: boolean };
+        if (json.configured === false) oneMapOff = true;
+        setGot({ query, list: json.places ?? [], error: !res.ok });
+      } catch {
+        if (!ctrl.signal.aborted) setGot({ query, list: [], error: true });
+      }
+    }, 350);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [query]);
+
+  if (query.length < 3) return { list: [], state: "idle" };
+  if (got?.query !== query) return { list: [], state: "loading" };
+  return { list: got.list, state: got.error ? "error" : "idle" };
 }
