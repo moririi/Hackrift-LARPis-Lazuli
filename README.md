@@ -111,8 +111,7 @@ npm run ai:check   # test the Gemini key and list the models it can use
 | --- | --- | --- |
 | Repo owner, front end, deployment | Shin ([@moririi](https://github.com/moririi)) | App front end, voice, Ride mode, navigation, Vercel |
 | AI, design | Trav | Gemini sign reading, tip structuring, briefings, visual design |
-| Database, backend, UI/UX | Jo | Supabase, trust engine wiring, scores, languages, motorcycle lots, UI/UX |
-| Engineer | Isaac | Testing and demo support |
+| Database, backend, UI/UX | Johanan | Supabase, trust engine wiring, scores, languages, motorcycle lots, UI/UX |
 
 ## Data credits
 
